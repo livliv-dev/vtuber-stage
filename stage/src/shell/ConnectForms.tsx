@@ -17,38 +17,67 @@ import { wav16k } from '../audio'
 import { lostKey } from '../core/secrets'
 import { beginDemo } from './demoStart'
 
+/** In-memory session drafts per provider so switching providers never loses entered keys/models (never persisted in plain storage). */
+const modelDrafts = new Map<string, Pick<ModelConfig, 'base' | 'key' | 'model'>>()
+const speechDrafts = new Map<string, Pick<SpeechApi, 'base' | 'key' | 'model' | 'voice' | 'asr'>>()
+
 /** your own model for the AI characters' lines (a preset, or any OpenAI-compatible API), or the demo (one more option
  *  in the row). onPick: what is chosen now, saved or not. own: opened to leave the demo, so the demo isn't the one
  *  chosen. Saved while livliv.ai gives the text, it is kept for when that is off */
-export function ModelForm({ forStart, own, done, demoDone, onPick, onContinue, noDemo }: { forStart?: boolean; own?: boolean; done?: () => void; demoDone?: () => void; onPick?: (kind: 'demo' | 'openai') => void; onAccount: () => void; onContinue?: () => void; noDemo?: boolean }) {
+export function ModelForm({ forStart, own, done, demoDone, onPick, onContinue, onDesktop, noDemo }: { forStart?: boolean; own?: boolean; done?: () => void; demoDone?: () => void; onPick?: (kind: 'demo' | 'openai') => void; onAccount: () => void; onContinue?: () => void; onDesktop?: () => void; noDemo?: boolean }) {
   const cur = useBrainConfig(), { scene } = useScene()
   const demoAvailable = demoFor(participants(scene))?.script.template === 'trio'
   const [demo, setDemo] = useState(!own && cur.kind === 'demo')
   useEffect(() => { onPick?.(demo ? 'demo' : 'openai') }, [demo])  // eslint-disable-line react-hooks/exhaustive-deps
-  const [d, setD] = useState<ModelConfig>(() => (previousModelConfig().provider ? previousModelConfig() : { kind: 'openai', provider: PROVIDERS_HERE[0].id, base: PROVIDERS_HERE[0].base, key: '', model: '' }))
+  const [d, setD] = useState<ModelConfig>(() => (previousModelConfig().provider ? previousModelConfig() : { kind: 'openai', provider: PROVIDERS_HERE[0].id, base: PROVIDERS_HERE[0].base, key: '', model: PROVIDERS_HERE[0].defaultModel ?? '' }))
   const [models, setModels] = useState<string[]>([])
   const [st, setSt] = useState<{ busy?: 'list' | 'test' | 'demo'; ok?: number; batch?: boolean; err?: string }>({})
   const request = useRef<AbortController | null>(null)
+  const fetchedFor = useRef('')
   useEffect(() => () => { request.current?.abort() }, [])
   const change = (patch: Partial<ModelConfig>) => { request.current?.abort(); request.current = null; setSt({}); setModels([]); setD((value) => ({ ...value, ...patch })) }
   const p = providerOf(d)
   const choose = (id: string) => {
-    request.current?.abort(); request.current = null
+    request.current?.abort(); request.current = null; fetchedFor.current = ''
     const q = PROVIDERS.find((x) => x.id === id)!
     setDemo(false); setModels([]); setSt({})
-    setD((x) => ({ ...x, provider: id, base: q.base || (x.provider === 'custom' ? x.base : ''), key: x.provider === id ? x.key : '', model: x.provider === id ? x.model : '' }))
+    setD((x) => {
+      if (x.provider === id) return x
+      if (x.provider) modelDrafts.set(x.provider, { base: x.base, key: x.key, model: x.model })
+      const saved = previousModelConfig()
+      const restored = modelDrafts.get(id) ?? (saved.provider === id ? saved : undefined)
+      return {
+        ...x, provider: id,
+        base: restored?.base ?? q.base,
+        key: restored?.key ?? '',
+        model: restored?.model ?? (q.defaultModel ?? ''),
+      }
+    })
   }
   const fetchModels = async (c = d) => {
     if (!c.base || (!c.key && !providerOf(c).noKey)) return
+    fetchedFor.current = `${c.provider}\0${c.base}\0${c.key}`
     request.current?.abort(); const controller = new AbortController(); request.current = controller
     setSt({ busy: 'list' })
     try {
       const list = await listModels(c, controller.signal)
       if (controller.signal.aborted || request.current !== controller) return
       setModels(list); setSt({})
-      if (list[0]) setD((value) => value.model ? value : { ...value, model: list[0] })
+      if (list[0]) setD((value) => {
+        const preset = providerOf(value).defaultModel
+        if (!value.model || (preset && value.model === preset && !list.includes(value.model))) return { ...value, model: list[0] }
+        return value
+      })
     } catch (error) { if (!controller.signal.aborted && request.current === controller) setSt({ err: (error as Error).message }) }
   }
+  // Auto-fetch models shortly after pasting a key so Save/Test never feel stuck waiting for blur.
+  useEffect(() => {
+    if (demo || !d.base || (!p.noKey && d.key.trim().length < 8)) return
+    const signature = `${d.provider}\0${d.base}\0${d.key}`
+    if (fetchedFor.current === signature) return
+    const timer = setTimeout(() => void fetchModels(d), 600)
+    return () => clearTimeout(timer)
+  }, [demo, d.provider, d.base, d.key, p.noKey])  // eslint-disable-line react-hooks/exhaustive-deps
   const test = async () => {
     request.current?.abort(); const controller = new AbortController(); request.current = controller
     setSt({ busy: 'test' })
@@ -63,10 +92,12 @@ export function ModelForm({ forStart, own, done, demoDone, onPick, onContinue, n
     request.current?.abort(); request.current = null
     try {
       if (playDemo) { setSt({ busy: 'demo' }); await beginDemo(demoDone ?? done) }
-      else { if (cur.kind === 'demo') talk.stop(); saveOwnModel(d); done?.(); if (forStart) onContinue?.() }
+      else { if (cur.kind === 'demo') talk.stop(); modelDrafts.set(d.provider, { base: d.base, key: d.key, model: d.model }); saveOwnModel(d); done?.(); if (forStart) onContinue?.() }
       setSt({})
     } catch (error) { setSt({ err: (error as Error).message }) }
   }
+  const savedModel = previousModelConfig()
+  const modelDirty = !demo && brainReady(d) && (d.provider !== savedModel.provider || d.base !== savedModel.base || d.key !== savedModel.key || d.model !== savedModel.model || (d.airi !== false) !== (savedModel.airi !== false))
   return <div className="model-form">
     {!noDemo && <div className="demo-launch"><div><b>{tr('三人聊天演示')}</b><span>{tr('无需密钥')}</span></div><button title={demoAvailable ? undefined : tr('打开演示舞台')} disabled={st.busy === 'demo'} onClick={() => void save(true)}>{st.busy === 'demo' ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />}{tr('看演示')}</button></div>}
     <div className="providers">
@@ -74,13 +105,16 @@ export function ModelForm({ forStart, own, done, demoDone, onPick, onContinue, n
       {/* the three's prepared conversation in their recorded voices: no key, no model */}
       {!noDemo && <button className={`demo${demo ? ' on' : ''}`} disabled={st.busy === 'demo'} onClick={() => { request.current?.abort(); setDemo(true); setSt({}) }}>{tr("演示")}</button>}
     </div>
-    {!demo && features.host === 'site' && <p className="hint">{tr("Ollama 等本机服务请用桌面版")}</p>}
+    {!demo && features.host === 'site' && (onDesktop
+      ? <button type="button" className="link desktop-hint-link" onClick={onDesktop}>{tr("Ollama 等本机服务请用桌面版")}</button>
+      : <p className="hint">{tr("Ollama 等本机服务请用桌面版")}</p>)}
+    {!demo && !features.shell && features.host === 'selfhosted' && (p.id === 'ollama' || p.id === 'custom') && <p className="hint">{tr("浏览器直连需接口允许跨域（如 Ollama 需设置 OLLAMA_ORIGINS）")}</p>}
     {!demo && <>
       {(p.id === 'custom' || p.id === 'ollama') && <label className="field"><span>{tr("接口地址")}</span>
         <input value={d.base} placeholder="https://…/v1" onChange={(e) => change({ base: e.target.value, model: '' })} onBlur={() => void fetchModels()} /></label>}
       {!p.noKey && <label className="field"><span>{tr("密钥")}<span className="lock" title={tr("只存在这台电脑上")}><Lock size={11} /></span>
         {/* the key saved for this service: 清除 takes it off this computer (the model stays chosen) */}
-        {previousModelConfig().key && previousModelConfig().provider === d.provider && <button type="button" className="link get clear-key" title={tr("从这台电脑上删掉保存的密钥")} onClick={() => { clearBrainKey(); change({ key: '' }) }}>{tr("清除")}</button>}
+        {previousModelConfig().key && previousModelConfig().provider === d.provider && <button type="button" className="link get clear-key" title={tr("从这台电脑上删掉保存的密钥")} onClick={() => { clearBrainKey(); modelDrafts.delete(d.provider); change({ key: '' }) }}>{tr("清除")}</button>}
         {p.keyUrl && <a className="get" href={p.keyUrl} target="_blank" rel="noreferrer">{tr("获取")}<ExternalLink size={11} /></a>}</span>
         <input type="password" value={d.key} placeholder="sk-…" autoComplete="off" onChange={(e) => change({ key: e.target.value })} onBlur={() => void fetchModels()} /></label>}
       {!p.noKey && !d.key && (lostKey('livliv-stage:brain') || lostKey('livliv-stage:brain-api')) && <p className="hint error">{tr('这台电脑上保存的密钥读不出来了，请重新填写')}</p>}
@@ -91,12 +125,15 @@ export function ModelForm({ forStart, own, done, demoDone, onPick, onContinue, n
         </div>
         <datalist id="model-list">{models.map((m) => <option key={m} value={m} />)}</datalist>
       </label>
-      {/* AIRI runs in the desktop app and on any web page (持续聊天 there); an older desktop app without window capture shows the switch off, marked 桌面版 */}
-      <label className="switch"><span>{tr('单角色会话优先使用 AIRI')}{!features.airi && <span className="desk-tag">{tr('桌面版')}</span>}</span><input type="checkbox" disabled={!features.airi} checked={features.airi && d.airi !== false} onChange={(e) => change({ airi: e.target.checked })} /><i /></label>
+      {/* AIRI runs in the desktop app and on any web page (持续聊天 there); on the web fold the switch under 高级选项 */}
+      {features.vision || !features.airi
+        ? <label className="switch"><span>{tr('单角色会话优先使用 AIRI')}{!features.airi && <span className="desk-tag">{tr('桌面版')}</span>}</span><input type="checkbox" disabled={!features.airi} checked={features.airi && d.airi !== false} onChange={(e) => change({ airi: e.target.checked })} /><i /></label>
+        : <details className="advanced-options"><summary>{tr('高级选项')}</summary><label className="switch"><span>{tr('单角色会话优先使用 AIRI')}</span><input type="checkbox" checked={d.airi !== false} onChange={(e) => change({ airi: e.target.checked })} /><i /></label></details>}
     </>}
     {st.err && <p className="hint error" role="alert">{st.err}</p>}
     {st.batch && <p className="hint" role="status">{tr('可以聊天，连接游戏或发送画面需要流式输出。')}</p>}
     <div className="row end">
+      {modelDirty && !forStart && <span className="hint unsaved-hint">{tr('有未保存的更改')}</span>}
       {!demo && <button disabled={!brainReady(d) || st.busy === 'test'} onClick={() => void test()}>
         {st.busy === 'test' ? <LoaderCircle size={14} className="spin" /> : st.ok !== undefined ? <Check size={14} /> : null}
         {st.ok !== undefined ? tr("{0} 秒", st.ok.toFixed(1)) : tr("测试")}
@@ -137,10 +174,20 @@ export function SpeechForm({ forCharacter, onDone }: { forCharacter?: string; on
     const t = setTimeout(() => void listVoices(d).then(setVoices), 600)
     return () => clearTimeout(t)
   }, [off, d.provider, d.base, d.key])  // eslint-disable-line react-hooks/exhaustive-deps
-  const choose = (id: string) => { modeEdited.current = true; setMode('own'); setSt({}); if (id === 'voicebox') void detectVoicebox(); setD((x) => ({ ...first(id), key: x.provider === id ? x.key : '', base: id === 'custom' && x.provider === 'custom' ? x.base : first(id).base })) }
+  const choose = (id: string) => {
+    modeEdited.current = true; setMode('own'); setSt({})
+    if (id === 'voicebox') void detectVoicebox()
+    setD((x) => {
+      if (x.provider === id) return x
+      if (x.provider && x.provider !== 'off') speechDrafts.set(x.provider, { base: x.base, key: x.key, model: x.model, voice: x.voice, asr: x.asr })
+      const restored = speechDrafts.get(id) ?? (cur.provider === id ? cur : undefined)
+      return restored ? { ...first(id), base: restored.base, key: restored.key, model: restored.model, voice: restored.voice, asr: restored.asr } : first(id)
+    })
+  }
   // the AI model's key, where it is the same service
   const sameKey = !!ofModel && ofModel.provider === d.provider && ofModel.base.replace(/\/+$/, '') === d.base.replace(/\/+$/, '') && d.key !== ofModel.key
   const save = () => {
+    if (mode === 'own' && d.provider) speechDrafts.set(d.provider, { base: d.base, key: d.key, model: d.model, voice: d.voice, asr: d.asr })
     saveSpeech(mode === 'follow' ? SPEECH_UNSET : mode === 'off' ? SPEECH_OFF : d)
     if (forCharacter) {
       const character = store.get().items.find((item) => item.id === forCharacter)
@@ -148,6 +195,8 @@ export function SpeechForm({ forCharacter, onDone }: { forCharacter?: string; on
       onDone()
     }
   }
+  const nextSpeech = mode === 'follow' ? SPEECH_UNSET : mode === 'off' ? SPEECH_OFF : d
+  const speechDirty = (off || speechReady(d)) && (nextSpeech.provider !== cur.provider || nextSpeech.base !== cur.base || nextSpeech.key !== cur.key || nextSpeech.model !== cur.model || nextSpeech.voice !== cur.voice || nextSpeech.asr !== cur.asr)
   const test = async () => {
     setSt({ busy: true })
     try {
@@ -180,10 +229,11 @@ export function SpeechForm({ forCharacter, onDone }: { forCharacter?: string; on
       {st.err && <p className="hint error">{st.err}</p>}
     </>}
     {!off && p.id !== 'voicebox' && <>
+      {!features.shell && features.host === 'selfhosted' && (p.id === 'kokoro' || p.id === 'custom') && <p className="hint">{tr("浏览器直连需语音服务允许跨域访问")}</p>}
       {(p.id === 'custom' || p.id === 'kokoro') && <label className="field"><span>{tr("接口地址")}</span>
         <input value={d.base} placeholder="https://…/v1" onChange={(e) => setD({ ...d, base: e.target.value })} /></label>}
       {!p.noKey && <label className="field"><span>{tr("密钥")}<span className="lock" title={tr("只存在这台电脑上")}><Lock size={11} /></span>
-        {cur.key && cur.provider === d.provider && <button type="button" className="link get clear-key" title={tr("从这台电脑上删掉保存的密钥")} onClick={() => { clearSpeechKey(); setD({ ...d, key: '' }) }}>{tr("清除")}</button>}
+        {cur.key && cur.provider === d.provider && <button type="button" className="link get clear-key" title={tr("从这台电脑上删掉保存的密钥")} onClick={() => { clearSpeechKey(); speechDrafts.delete(d.provider); setD({ ...d, key: '' }) }}>{tr("清除")}</button>}
         {sameKey && <button type="button" className="link get" onClick={() => setD({ ...d, key: (chat as ModelConfig).key })}>{tr("用 AI 模型的密钥")}</button>}
         {!sameKey && p.keyUrl && <a className="get" href={p.keyUrl} target="_blank" rel="noreferrer">{tr("获取")}<ExternalLink size={11} /></a>}</span>
         <input type="password" value={d.key} placeholder="sk-…" autoComplete="off" onChange={(e) => setD({ ...d, key: e.target.value })} /></label>}
@@ -197,6 +247,7 @@ export function SpeechForm({ forCharacter, onDone }: { forCharacter?: string; on
       {st.err && <p className="hint error">{st.err}</p>}
     </>}
     <div className="row end">
+      {speechDirty && <span className="hint unsaved-hint">{tr('有未保存的更改')}</span>}
       {!off && <button disabled={!speechReady(d) || st.busy} onClick={() => void test()} title={st.ok}>
         {st.busy ? <LoaderCircle size={14} className="spin" /> : st.ok ? <Check size={14} /> : null}
         <span className="ellipsis">{st.ok ?? tr("测试")}</span>

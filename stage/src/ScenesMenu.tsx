@@ -6,7 +6,7 @@ export function ScenesMenu({ close, onStartPage }: { close: () => void; onStartP
   const { scene, scenes } = useScene()
   return <div className="card shots-menu">
     {onStartPage && <button className="shot-start" onClick={onStartPage}><Sparkles size={14} />{tr('开始页')}</button>}
-    <header><b>{tr('镜头')}</b><span className="num">{scenes.length}</span></header>
+    <header><b>{tr('镜头')}</b><span className="num">{scenes.length}</span><small className="shot-saved">{tr('已自动保存')}</small></header>
     <div className="shots-list">
       {scenes.map((shot, index) => <div className={`shot-row${shot.id === scene.id ? ' active' : ''}`} key={shot.id}>
         <button className="shot-choice" aria-current={shot.id === scene.id ? 'true' : undefined} onClick={() => { store.switchScene(shot.id); close() }}>

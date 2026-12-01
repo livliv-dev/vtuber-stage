@@ -48,7 +48,7 @@ export function TopBar({ onTemplate }: { onTemplate: (id: TemplateId) => void })
   return (
     <header className="topbar" onPointerDown={(e) => e.stopPropagation()}>
       <div className="left">
-        <img className="mark" src={`${import.meta.env.BASE_URL}${PRODUCT.mark}`} alt={PRODUCT.name} />
+        <button className="brand-home" title={tr("开始页")} aria-label={tr("开始页")} onClick={onStartPage}><img className="mark" src={`${import.meta.env.BASE_URL}${PRODUCT.mark}`} alt={PRODUCT.name} /></button>
         <div className="menu-anchor scene-switcher"><input className="name" value={scene.name} aria-label={tr("舞台名字")} onChange={(e) => store.set({ name: e.target.value })} /><button className={pop === "scenes" ? "icon on" : "icon"} title={tr("切换镜头")} aria-expanded={pop === "scenes"} onClick={() => toggle("scenes")}><ChevronDown size={15} /></button>{pop === "scenes" && <ScenesMenu close={() => toggle(null)} onStartPage={() => { toggle(null); onStartPage() }} />}</div>
       </div>
       <div className="seg mode">
@@ -63,6 +63,8 @@ export function TopBar({ onTemplate }: { onTemplate: (id: TemplateId) => void })
           <button className={pop === 'templates' ? 'on' : ''} onClick={() => toggle('templates')}><LayoutTemplate size={15} />{tr("模板")}<ChevronDown size={13} /></button>
           {pop === 'templates' && (
             <div className="card dropdown">
+              <button className="dropdown-start" onClick={() => { toggle(null); onStartPage() }}><b>{tr("选择目标（开始页）")}</b><span>{tr("切换出镜、开播、聊天或录视频")}</span></button>
+              <span className="sep" />
               {TEMPLATES.map((t) => <button key={t.id} className="item" onClick={() => onTemplate(t.id)}><b>{tr(t.label ?? '')}</b><span>{tr(t.hint ?? '')}</span></button>)}
             </div>
           )}

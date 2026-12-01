@@ -50,19 +50,8 @@ export type ModelConfig = { kind: 'openai'; provider: string; base: string; key:
 export type LivLivConfig = { kind: 'livliv' }
 export type BrainConfig = { kind: 'demo' } | ModelConfig | LivLivConfig
 
-/** the usual OpenAI-compatible APIs: where they are, where their keys are made, which of their models to pick first */
-export type Provider = { id: string; label: string; base: string; keyUrl?: string; noKey?: boolean; prefer?: RegExp }
-export const PROVIDERS: Provider[] = [
-  { id: 'qwen', label: '阿里云百炼', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', keyUrl: 'https://bailian.console.aliyun.com/', prefer: /^qwen-flash$/ },
-  { id: 'openai', label: 'OpenAI', base: 'https://api.openai.com/v1', keyUrl: 'https://platform.openai.com/api-keys', prefer: /^gpt-[\d.]+-mini$/ },
-  { id: 'deepseek', label: 'DeepSeek', base: 'https://api.deepseek.com/v1', keyUrl: 'https://platform.deepseek.com/api_keys', prefer: /chat/ },
-  { id: 'kimi', label: 'Kimi', base: 'https://api.moonshot.cn/v1', keyUrl: 'https://platform.moonshot.cn/console/api-keys' },
-  { id: 'zhipu', label: '智谱', base: 'https://open.bigmodel.cn/api/paas/v4', keyUrl: 'https://open.bigmodel.cn/usercenter/apikeys', prefer: /flash/ },
-  { id: 'siliconflow', label: '硅基流动', base: 'https://api.siliconflow.cn/v1', keyUrl: 'https://cloud.siliconflow.cn/account/ak', prefer: /DeepSeek-V3|Qwen3/ },
-  { id: 'openrouter', label: 'OpenRouter', base: 'https://openrouter.ai/api/v1', keyUrl: 'https://openrouter.ai/keys' },
-  { id: 'ollama', label: 'Ollama', base: 'http://localhost:11434/v1', noKey: true },
-  { id: 'custom', label: '其他', base: '' },
-]
+import { PROVIDERS, type Provider } from './brains/providers'
+export { PROVIDERS, type Provider }
 /** the ones offered: on livliv.ai/stage only those whose APIs answer a web page straight (tested 2026-11-12: Zhipu's
  *  chat refuses browsers, Ollama runs on your computer, any other service is unknown); the desktop app reaches all */
 export const PROVIDERS_HERE = features.host === 'site' ? PROVIDERS.filter((p) => !['zhipu', 'ollama', 'custom'].includes(p.id)) : PROVIDERS

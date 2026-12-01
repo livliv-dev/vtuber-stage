@@ -40,6 +40,8 @@
 .check.todo > i { background: color-mix(in srgb, var(--wait) 22%, #fff); color: #8f5b0a; }
 .check.warn > i { background: color-mix(in srgb, var(--wait) 14%, #fff); color: #8f5b0a; }
 .check.off { opacity: .6; }
+.check.focus { background: #fff7ea; border-radius: 10px; padding-inline: 8px; }
+.checklist-blocked { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 18px; color: #8f5b0a; background: #fff7ea; border: 1px solid color-mix(in srgb, var(--wait) 45%, transparent); }
 .check-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .check-text b { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
 .check-text small { font-size: 12px; line-height: 18px; color: var(--fg-3); }
@@ -79,6 +81,7 @@
 .start-rows > span:nth-of-type(3) { border-right: 0; }
 .start-rows.on { background: var(--accent-soft); }
 .start-button { flex: none; padding-inline: 16px; }
+.start-button.blocked { opacity: .78; }
 /* the buttons wrap under the line before the line gets too short to type in (a narrow window, hands-free on) */
 .console.next .say-bar { gap: 4px; flex-wrap: wrap; }
 .console.next .say-bar input { flex: 1 1 200px; min-width: 160px; }
@@ -101,6 +104,8 @@
 .panel .card-pages { margin: 4px 0 6px; }
 .panel .card-pages button { flex: 1; }
 .panel .card-note { margin: 10px 0; }
+.persona-extras { flex-wrap: wrap; gap: 10px; margin-top: 2px; }
+.persona-extras .link { font-size: 12px; padding: 2px 0; }
 
 /* ---------------------------------------------------------------- settings: 连接 and the search */
 .settings-search { margin: 0 0 10px; border-radius: 999px; }
@@ -180,3 +185,53 @@
 .app.narrow .popover.settings { left: 8px; right: 8px; top: 56px; width: auto; max-width: none; max-height: calc(100dvh - 64px); transform: none; translate: none; }
 .app.narrow .start-overlay { inset: 56px 0 0; background: var(--bg); }
 .app.narrow .popover.collab-panel { left: 8px; right: 8px; width: auto; top: 60px; }
+
+/* ---------------------------------------------------------------- UX coherence & polish */
+.topbar .brand-home { display: inline-flex; align-items: center; padding: 2px 4px; border: 0; background: none; border-radius: 8px; cursor: pointer; }
+.topbar .brand-home:hover { background: var(--hover); }
+.topbar .dropdown .dropdown-start { display: grid; gap: 2px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: var(--accent-soft); text-align: left; }
+.topbar .dropdown .dropdown-start:hover { filter: brightness(0.97); }
+.topbar .dropdown .dropdown-start b { font-size: 13px; color: var(--accent); font-weight: 600; }
+.topbar .dropdown .dropdown-start span { font-size: 11px; color: var(--fg-2); }
+.shots-menu header .shot-saved { margin-left: auto; font-size: 11px; color: var(--fg-3); font-weight: 400; }
+.status-line .st-tag.quiet { opacity: .82; }
+.check-camera-preview { margin-top: 6px; width: 140px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #181715; transform: scaleX(-1); border: 1px solid var(--line); }
+.drop-overlay { position: fixed; inset: 0; z-index: calc(var(--z-pop) + 20); display: grid; place-items: center; background: rgb(236 234 229 / .72); backdrop-filter: blur(2px); pointer-events: none; }
+.drop-card { padding: 18px 26px; border-radius: 16px; border: 2px dashed var(--accent); background: var(--panel); color: var(--fg); font-size: 14px; font-weight: 500; box-shadow: 0 12px 32px rgb(0 0 0 / .12); }
+.popover.add .drop-hint { margin: 4px 0 8px; font-size: 11px; color: var(--fg-3); }
+.add-filter { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; }
+.add-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--fg-3); }
+.add-search input { flex: 1; min-width: 0; border: 0; background: none; padding: 4px 0; font-size: 12px; color: var(--fg); outline: none; }
+.add-gender { flex: none; }
+.add-gender button { padding: 3px 8px; font-size: 11px; }
+.add-empty { margin: 8px 0; font-size: 12px; }
+.unsaved-hint { margin-right: auto; font-size: 12px; color: #8f5b0a; }
+.realtime-voices { margin: -2px 0 6px; }
+.realtime-voices button { padding: 2px 8px; font-size: 11px; }
+
+/* ---------------------------------------------------------------- Web trimming & mobile quick chat */
+.desktop-more { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--hover); display: grid; gap: 8px; }
+.desktop-more h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.desktop-more .hint { margin: 0; line-height: 18px; }
+.desktop-more .row { margin-top: 2px; flex-wrap: wrap; }
+a.button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--fg); font-size: 13px; text-decoration: none; cursor: pointer; }
+a.button:hover { background: var(--hover); }
+a.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.button.primary:hover { filter: brightness(0.95); }
+.output-web-note { margin: 8px 0 6px; padding: 8px 10px; border-radius: 8px; background: #fff7e8; color: #7a4b00; font-size: 12px; line-height: 17px; }
+.output-desktop-link, .desktop-hint-link { display: inline-flex; padding: 0; margin: 2px 0 8px; font-size: 12px; text-align: left; }
+.advanced-options { margin: 8px 0 4px; }
+.advanced-options > summary { cursor: pointer; font-size: 12px; color: var(--fg-3); user-select: none; margin-bottom: 6px; }
+.phone-quick-chat { width: 100%; display: grid; gap: 6px; }
+.phone-chat-pick { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.phone-chat-pick button { padding: 3px 10px; border-radius: 999px; font-size: 12px; }
+.phone-chat-pick button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.phone-chat-form { width: 100%; display: flex; align-items: center; gap: 6px; }
+.phone-chat-form input { flex: 1; min-width: 0; height: 36px; border-radius: 999px; padding: 0 14px; font-size: 14px; }
+.phone-chat-form button { flex: none; width: 36px; height: 36px; border-radius: 999px; }
+.phone-signin { width: 100%; max-width: 300px; height: 36px; border-radius: 10px; font-weight: 500; }
+.phone-intro.running.phone-chat { left: 12px; right: 12px; transform: none; display: grid; gap: 8px; padding: 10px 12px; border-radius: 16px; background: rgb(255 255 255 / .96); text-align: left; justify-items: stretch; }
+.phone-chat-head { display: flex; align-items: center; gap: 8px; }
+.phone-chat-head b { font-size: 13px; }
+.phone-chat-head .hint { font-size: 12px; }
+.phone-chat-head button.icon { margin-left: auto; }

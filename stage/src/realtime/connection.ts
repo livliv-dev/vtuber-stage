@@ -1,4 +1,8 @@
 export type RealtimeProvider = 'qwen' | 'openai'
+export const REALTIME_VOICES: Record<RealtimeProvider, readonly string[]> = {
+  openai: ['marin', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'],
+  qwen: ['Tina', 'Cherry', 'Serena', 'Ethan', 'Chelsie'],
+}
 export type RealtimeTool = { type: 'function'; name: string; description: string; parameters: Record<string, unknown> }
 export type RealtimeOptions = {
   provider: RealtimeProvider; base: string; key: string; model: string; voice: string

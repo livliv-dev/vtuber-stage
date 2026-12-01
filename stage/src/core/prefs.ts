@@ -30,6 +30,7 @@ export const PREFS = {
   'livliv-stage:recent-livliv-voices': { group: 'characters', about: 'LivLiv voices picked lately' },
   'livliv-stage:tracking-presets': { group: 'characters', about: 'saved motion presets' },
   'livliv-stage:blocked-viewers': { group: 'audience', about: 'viewers whose messages are never answered' },
+  'livliv-stage:live-setup': { group: 'audience', about: 'live session limits and idle warm-up cadence' },
   'livliv-stage:person': { group: 'collab', about: 'your name in 好友联播' },
   'livliv-stage:relay': { group: 'collab', about: 'the 好友联播 service address' },
   'livliv-stage:collab-service': { group: 'collab', about: 'the desktop\'s own 好友联播 service, or another' },

@@ -21,21 +21,46 @@ const FIX: Partial<Record<CheckId, Fix>> = {
 }
 const TESTS: CheckId[] = ['model', 'voice', 'record-voice', 'camera']
 
-export function Checklist({ goal, partner, startLabel, onStart, onFix, onClose }: { goal: Goal; partner: boolean; startLabel: string | null; onStart: () => void; onFix: (fix: Fix) => void; onClose: () => void }) {
+function focusIdFor(reason?: string): CheckId | null {
+  if (!reason) return null
+  if (reason.includes('语音识别')) return 'hearing'
+  if (reason.includes('模型')) return 'model'
+  if (reason.includes('我来演')) return 'camera'
+  return null
+}
+
+export function Checklist({ goal, partner, startLabel, blocked, onStart, onFix, onClose }: { goal: Goal; partner: boolean; startLabel: string | null; blocked?: string; onStart: () => void; onFix: (fix: Fix) => void; onClose: () => void }) {
   const checks = useChecks(goal, partner), { ready, of } = readiness(checks), conv = useConversation()
   // livliv.ai's text is tested by using it: a test would be a paid call
   const paidText = useBrainConfig().kind === 'livliv'
   const title = GOALS.find((g) => g.id === goal)!.label
+  const focusId = focusIdFor(blocked)
   return <div className="card popover checklist" role="dialog" aria-label={tr('准备清单')} onPointerDown={(e) => e.stopPropagation()}>
     <header><span className="title">{tr(title)}{partner && <small>{tr('和 AI 搭档')}</small>}</span><span className="hint num">{tr('准备 {0}/{1}', ready, of)}</span><button className="icon" data-close="true" aria-label={tr('收起')} onClick={onClose}><X size={16} /></button></header>
-    <ol className="checks">{checks.map((check) => { const fix = check.id === 'twitch' && goal === 'perform' && !partner ? 'live-room' : FIX[check.id]; return <CheckRow key={check.id} check={check} onFix={fix ? () => onFix(fix) : undefined} test={TESTS.includes(check.id) && !(check.id === 'model' && paidText)} /> })}</ol>
+    {blocked && <p className="checklist-blocked" role="alert">{tr(blocked)}</p>}
+    <ol className="checks">{checks.filter((check) => check.state !== 'off').map((check) => {
+      const fix = check.id === 'twitch' && goal === 'perform' && !partner ? 'live-room'
+        : (check.id === 'voice' || check.id === 'record-voice') && check.state === 'warn' && check.detail === '现在只有字幕' ? 'connect:speech'
+        : FIX[check.id]
+      return <CheckRow key={check.id} check={check} focus={focusId === check.id} onFix={fix ? () => onFix(fix) : undefined} test={TESTS.includes(check.id) && !(check.id === 'model' && paidText)} />
+    })}</ol>
     <footer className="row end">
       {startLabel ? <button className="primary" disabled={conv.running} onClick={onStart}>{tr(startLabel)}</button> : <span className="hint">{tr('准备好后点上方的「输出到 OBS」')}</span>}
     </footer>
   </div>
 }
 
-function CheckRow({ check, onFix, test }: { check: Check; onFix?: () => void; test: boolean }) {
+function CameraInlinePreview() {
+  const ref = useRef<HTMLVideoElement>(null)
+  const me = participants(store.get()).find((c) => c.lines === 'me' && !c.remote)
+  const actor = me && actors.get(me.id)
+  const stream = actor?.faceVideo?.srcObject
+  useEffect(() => { if (ref.current) ref.current.srcObject = stream ?? null }, [stream])
+  if (!stream || actor?.calibratedAt) return null
+  return <video ref={ref} className="check-camera-preview" muted autoPlay playsInline aria-label={tr('摄像头预览')} />
+}
+
+function CheckRow({ check, focus, onFix, test }: { check: Check; focus?: boolean; onFix?: () => void; test: boolean }) {
   const [st, setSt] = useState<{ busy?: boolean; ok?: string; err?: string }>({})
   const run = useRef<AbortController | null>(null)
   useEffect(() => () => run.current?.abort(), [])
@@ -46,12 +71,14 @@ function CheckRow({ check, onFix, test }: { check: Check; onFix?: () => void; te
     catch (error) { if (!controller.signal.aborted) setSt({ err: (error as Error).message }) }
   }
   const icon = check.state === 'ok' ? <Tick size={12} /> : check.state === 'todo' ? <CircleAlert size={12} /> : check.state === 'warn' ? <CircleAlert size={12} /> : <Minus size={12} />
-  return <li className={`check ${check.state}`}>
+  const testLabel = check.id === 'camera' && check.detail === '看向镜头，校准正面' ? '校准正面' : '测试'
+  return <li className={`check ${check.state}${focus ? ' focus' : ''}`}>
     <i aria-hidden="true">{icon}</i>
     <span className="check-text"><b>{tr(check.label)}{check.desktop && <span className="desk-tag">{tr('桌面版')}</span>}</b>{check.detail && <small>{tr(check.detail)}</small>}
+      {check.id === 'camera' && check.state === 'todo' && <CameraInlinePreview />}
       {check.link && <a className="check-link" href={check.link.url} target="_blank" rel="noreferrer">{tr(check.link.label)}<ExternalLink size={11} /></a>}
       {st.err && <small className="error" role="alert">{st.err}</small>}{st.ok && <small className="ok" role="status">{st.ok}</small>}</span>
-    {test && check.state !== 'off' && <button disabled={st.busy} onClick={() => void go()}>{st.busy ? <LoaderCircle size={13} className="spin" /> : null}{tr('测试')}</button>}
+    {test && check.state !== 'off' && <button disabled={st.busy} onClick={() => void go()}>{st.busy ? <LoaderCircle size={13} className="spin" /> : null}{tr(testLabel)}</button>}
     {onFix && check.state !== 'off' && <button className="icon" aria-label={tr('去设置')} title={tr('去设置')} onClick={onFix}><ChevronRight size={15} /></button>}
   </li>
 }

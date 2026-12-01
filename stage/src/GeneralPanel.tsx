@@ -1,5 +1,5 @@
 import { PRODUCT } from './core/product'
-import { ExternalLink } from 'lucide-react'
+import { Download, ExternalLink } from 'lucide-react'
 import { NetworkPanel } from './NetworkPanel'
 import { StageApiPanel } from './StageApiPanel'
 import { features } from './core/platform'
@@ -13,18 +13,27 @@ import { ResetPreferences } from './ResetPreferences'
 /** stage/package.json's version, set by vite.config.ts */
 declare const __STAGE_VERSION__: string
 const REPO = 'https://github.com/livliv-dev/vtuber-stage'
+const RELEASES = 'https://github.com/livliv-dev/vtuber-stage/releases/latest'
 
-export function GeneralPanel({ onResetLayout }: { onResetLayout: () => void }) {
+export function GeneralPanel({ onDesktop, onResetLayout }: { onDesktop?: () => void; onResetLayout: () => void }) {
   const locale = useLocale(), quality = useQuality(), { scene } = useScene()
   return <div className="general-panel">
     <section className="general-preferences">
       <label className="general-language"><span>{tr("界面语言")}</span><select className="language-select" value={locale} onChange={(event) => setLocale(event.target.value as Locale)}>{LANGUAGES.map((language) => <option key={language.id} value={language.id}>{language.label}</option>)}</select></label>
       <label className="general-language"><span>{tr("画面质量")}</span><select value={quality} onChange={(event) => setQuality(event.target.value as Quality)}>{QUALITIES.map((q) => <option key={q.id} value={q.id}>{tr(q.label)}</option>)}</select></label>
     </section>
-    {/* phone and network tracking: in the desktop app; on the web in its place, marked 桌面版 */}
-    <NetworkPanel />
-    <StageApiPanel />
-    <NeuroPanel characters={participants(scene).filter((character) => character.lines === 'ai' && !character.remote)} onStart={(character) => talk.startChat('public', character)} />
+    {features.shell ? <>
+      <NetworkPanel />
+      <StageApiPanel />
+      <NeuroPanel characters={participants(scene).filter((character) => character.lines === 'ai' && !character.remote)} onStart={(character) => talk.startChat('public', character)} />
+    </> : <section className="desktop-more">
+      <h3>{tr("桌面版更多能力")}</h3>
+      <p className="hint">{tr("手机与 VMC/OSC 面捕、全局热键、外部控制 API、游戏互动，以及 Ollama / Voicebox 等本机服务。")}</p>
+      <div className="row">
+        <a className="button" href={RELEASES} target="_blank" rel="noopener noreferrer"><Download size={14} />{tr("下载桌面版")}</a>
+        {onDesktop && <button onClick={onDesktop}>{tr("查看网页版与桌面版区别")}</button>}
+      </div>
+    </section>}
     <ResetPreferences onResetLayout={onResetLayout} />
     <section className="general-about">
       <h3>{tr("关于")}</h3>

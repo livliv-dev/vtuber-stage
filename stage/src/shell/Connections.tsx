@@ -12,10 +12,12 @@ import { accountKnown, cancelConnect, connect, openConnect, signedIn, useAccount
 import { saveSpeech, SPEECH_UNSET, speechOfModel, useSpeech } from '../voiceApi'
 import { RealtimeModelForm } from '../RealtimeModelForm'
 import { ModelForm, SpeechForm } from './ConnectForms'
+export { SETTINGS_INDEX, settingsIndexFor } from './settingsIndex'
+import type { SettingsSectionId } from './settingsIndex'
 
-export type ConnectSection = 'livliv' | 'model' | 'speech' | 'realtime'
+export type ConnectSection = SettingsSectionId
 
-export function Connections({ focus, forStart, forVoice, onAccount, onContinue, onDone }: { focus?: ConnectSection; forStart?: boolean; forVoice?: string; onAccount: () => void; onContinue: () => void; onDone?: () => void }) {
+export function Connections({ focus, forStart, forVoice, onAccount, onContinue, onDone, onDesktop }: { focus?: ConnectSection; forStart?: boolean; forVoice?: string; onAccount: () => void; onContinue: () => void; onDone?: () => void; onDesktop?: () => void }) {
   const chat = useBrainConfig(), speech = useSpeech(), shareable = speechOfModel(chat), livliv = useLivLiv()
   // the speech API follows the model's key until one of its own is chosen (SpeechForm saves it)
   const [own, setOwn] = useState(!!speech.provider), shared = !!shareable && !own && !speech.provider
@@ -25,7 +27,7 @@ export function Connections({ focus, forStart, forVoice, onAccount, onContinue, 
   return <div className="connections" ref={box}>
     {features.points && <LivLivSection forStart={forStart} onContinue={onContinue} onDone={onDone} />}
     <Covered section="model" title="文字模型" hint="所有角色共用" covered={livliv.text} open={focus === 'model' && !!forStart}>
-      <ModelForm forStart={forStart} done={onDone} onContinue={onContinue} demoDone={onDone} onAccount={onAccount} noDemo />
+      <ModelForm forStart={forStart} done={onDone} onContinue={onContinue} demoDone={onDone} onAccount={onAccount} onDesktop={onDesktop} noDemo />
     </Covered>
     <Covered section="speech" title="声音与语音识别" hint="音色在角色卡里选" covered={livliv.voice} open={focus === 'speech' || !!forVoice}>
       {shareable && <label className="switch"><span>{tr('一个密钥用于全部')}</span>
@@ -87,20 +89,3 @@ function LivLivSection({ forStart, onContinue, onDone }: { forStart?: boolean; o
     {forStart && livliv.text && <div className="row end"><button className="primary" onClick={() => { onDone?.(); onContinue() }}>{tr('开始')}</button></div>}
   </section>
 }
-
-/** what the settings search finds: each setting by the words people look for it with, and the tab it is on */
-export const SETTINGS_INDEX: { label: string; words: string; tab: 'general' | 'ai' | 'hotkeys' | 'account'; section?: ConnectSection }[] = [
-  { label: '用 livliv.ai', words: 'livliv 积分 points 声音 文字 语音识别', tab: 'ai', section: 'livliv' },
-  { label: '文字模型', words: '模型 密钥 key api openai deepseek qwen 百炼 ollama model', tab: 'ai', section: 'model' },
-  { label: '声音与语音识别', words: '声音 配音 音色 语音 识别 tts asr voice speech', tab: 'ai', section: 'speech' },
-  { label: '一个密钥用于全部', words: '密钥 共用 key', tab: 'ai', section: 'speech' },
-  { label: '实时通话', words: '实时 通话 realtime 语音通话', tab: 'ai', section: 'realtime' },
-  { label: '界面语言', words: '语言 language 中文 english 日本語', tab: 'general' },
-  { label: '画面质量', words: '画质 质量 quality', tab: 'general' },
-  { label: '手机与网络追踪', words: '手机 vmc 面捕 追踪 iphone tracking', tab: 'general' },
-  { label: '控制接口', words: 'api 接口 控制 streamdeck', tab: 'general' },
-  { label: 'Neuro 游戏', words: 'neuro 游戏 game', tab: 'general' },
-  { label: '恢复默认设置', words: '重置 恢复 reset', tab: 'general' },
-  { label: '全局热键', words: '热键 快捷键 hotkey', tab: 'hotkeys' },
-  { label: 'livliv.ai 帐号', words: '帐号 账号 登录 积分 livliv account', tab: 'account' },
-]

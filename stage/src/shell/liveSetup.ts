@@ -20,12 +20,41 @@ export type LiveSetup = {
   windowId: string
 }
 
-let state: LiveSetup = { minutes: 30, maxGenerations: 100, warmupSeconds: null, game: 'window', minecraftVision: false, eventsPort: '8080', rconPort: '24180', windowId: '' }
+const KEY = 'livliv-stage:live-setup'
+const MINUTES = new Set([1, 15, 30, 60, 120])
+const WARMUPS = new Set<0 | 30 | 60 | 120 | null>([0, 30, 60, 120, null])
+const DEFAULTS: LiveSetup = { minutes: 30, maxGenerations: 100, warmupSeconds: null, game: 'window', minecraftVision: false, eventsPort: '8080', rconPort: '24180', windowId: '' }
+
+/** reads persisted limits & warm-up cadence, ignoring invalid values */
+export function readLiveSetup(raw: string | null): Pick<LiveSetup, 'minutes' | 'maxGenerations' | 'warmupSeconds'> {
+  const out: Pick<LiveSetup, 'minutes' | 'maxGenerations' | 'warmupSeconds'> = { minutes: DEFAULTS.minutes, maxGenerations: DEFAULTS.maxGenerations, warmupSeconds: DEFAULTS.warmupSeconds }
+  if (!raw) return out
+  try {
+    const v = JSON.parse(raw) as Record<string, unknown>
+    if (typeof v?.minutes === 'number' && MINUTES.has(v.minutes)) out.minutes = v.minutes
+    if (typeof v?.maxGenerations === 'number' && Number.isInteger(v.maxGenerations) && v.maxGenerations >= 1 && v.maxGenerations <= 500) out.maxGenerations = v.maxGenerations
+    if (v?.warmupSeconds === null || (typeof v?.warmupSeconds === 'number' && WARMUPS.has(v.warmupSeconds as 0 | 30 | 60 | 120))) out.warmupSeconds = v.warmupSeconds as 0 | 30 | 60 | 120 | null
+  } catch { /* ignore malformed saved setup */ }
+  return out
+}
+
+function loadInitial(): LiveSetup {
+  try { return { ...DEFAULTS, ...readLiveSetup(typeof localStorage === 'undefined' ? null : localStorage.getItem(KEY)) } }
+  catch { return { ...DEFAULTS } }
+}
+
+let state: LiveSetup = loadInitial()
 const listeners = new Set<() => void>()
 
 export const liveSetup = {
   get: () => state,
-  set(change: Partial<LiveSetup>) { state = { ...state, ...change }; listeners.forEach((listener) => listener()) },
+  set(change: Partial<LiveSetup>) {
+    state = { ...state, ...change }
+    if ('minutes' in change || 'maxGenerations' in change || 'warmupSeconds' in change) {
+      try { localStorage.setItem(KEY, JSON.stringify({ minutes: state.minutes, maxGenerations: state.maxGenerations, warmupSeconds: state.warmupSeconds })) } catch { /* private mode */ }
+    }
+    listeners.forEach((listener) => listener())
+  },
 }
 /** what the characters do with no chat coming in, as the options show it: the choice made, else what the automatic
  *  one does now (sessions/budget.ts warmupNow, which a running 直播间 follows as Twitch connects or drops) */

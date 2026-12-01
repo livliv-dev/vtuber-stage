@@ -4,7 +4,7 @@
 // watching it again or 用你的模型重来一遍 (the checklist). Once started: what you say (as whom, typed, held to talk, or
 // hands-free while that is on), 跳过这句, 暂停, 结束, the transcript and the memory. Under both, the status line.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Bot, LoaderCircle, MessagesSquare, Mic, Pause, Play, Send, SkipForward, Square } from 'lucide-react'
+import { Bot, LoaderCircle, MessagesSquare, Mic, Pause, Phone, Play, Send, SkipForward, Square } from 'lucide-react'
 import { tr } from '../i18n'
 import { useBrainConfig, useLivLiv } from '../brain'
 import { talk, useConversation } from '../conversation'
@@ -16,28 +16,32 @@ import { StartButton, StartRows } from './StartBar'
 import { optionsOf } from './goals'
 import { firstLineStart } from './start'
 import { StatusLine } from './StatusLine'
-import type { Check } from './checks'
 
 export type ConsoleProps = {
-  goal: Goal; partner: boolean; checks: readonly Check[] | null; optionsOpen: boolean
-  onOptions: () => void; onChecklist: () => void; onStart: (firstLine?: string) => void; onOwnModel: () => void
+  goal: Goal; partner: boolean; optionsOpen: boolean
+  onOptions: () => void; onChecklist: () => void; onStart: (firstLine?: string) => Promise<boolean>; onBlocked: (reason: string) => void; onOwnModel: () => void
   onModel: () => void; onVoice: () => void; onRoom: () => void; onRealtime: () => void; onLog: () => void; onMemory: () => void
 }
 
-export function Console({ goal, partner, checks, optionsOpen, onOptions, onChecklist, onStart, onOwnModel, onModel, onVoice, onRoom, onRealtime, onLog, onMemory }: ConsoleProps) {
+export function Console({ goal, partner, optionsOpen, onOptions, onChecklist, onStart, onBlocked, onOwnModel, onModel, onVoice, onRoom, onRealtime, onLog, onMemory }: ConsoleProps) {
   const { scene } = useScene(), conv = useConversation(), ptt = usePtt(), livliv = useLivLiv(), speech = useActiveSpeech(), brain = useBrainConfig(), realtime = useRealtime()
   const hear = livliv.voice || asrReady(speech)
   useEffect(() => { if (ptt.automatic && !hear) stopHearing() }, [hear, ptt.automatic])
   const [mine, setMine] = useState(''), input = useRef<HTMLInputElement>(null), [first, setFirst] = useState('')
   const typed = brain.kind !== 'demo' && firstLineStart(goal, optionsOf(scene.talk, goal, partner))
-  const start = () => { const line = typed ? first : ''; if (line) setFirst(''); onStart(line) }
+  const start = () => {
+    const line = typed ? first : ''
+    void onStart(line).then((ok) => { if (ok && line) setFirst((now) => now === line ? '' : now) })
+  }
+  // Clear a preserved first line once the chat resumes after configuring a model.
+  useEffect(() => { if (conv.running) setFirst('') }, [conv.running])
   useEffect(() => { if (conv.waiting) input.current?.focus() }, [conv.waiting])
   const measure = useConsoleHeight()
   const yours = participants(scene).filter((c) => c.lines === 'me')
   const as = conv.waiting ?? (yours.some((c) => c.id === conv.as) || conv.as === 'narrator' ? conv.as : yours[0]?.id ?? 'narrator')
   const send = async () => { const text = mine; if (await talk.say(text) !== false) setMine((now) => now === text ? '' : now) }
   const live = conv.running && conv.mode === 'live', inRealtime = conv.running && conv.mode === 'realtime'
-  const status = <StatusLine goal={goal} partner={partner} checks={checks} onModel={onModel} onVoice={onVoice} onAudience={live ? onRoom : onOptions} onChecklist={onChecklist} onRealtime={onRealtime} />
+  const status = <StatusLine goal={goal} partner={partner} onModel={onModel} onVoice={onVoice} onAudience={live ? onRoom : onOptions} onChecklist={onChecklist} onRealtime={onRealtime} />
   const errors = <>
     {(conv.error || ptt.error) && <p className="talk-err">{conv.error || ptt.error}</p>}
     {/* why a chat or a 对谈 stopped by itself (its limit; on AIRI, its character or its model changed); the 直播间 and
@@ -56,7 +60,8 @@ export function Console({ goal, partner, checks, optionsOpen, onOptions, onCheck
         <button className="demo-own-model" onClick={onOwnModel}><Bot size={14} /><span>{tr('用你的模型重来一遍')}</span></button>
       </> : <>
         <StartRows goal={goal} partner={partner} open={optionsOpen} onToggle={onOptions} />
-        <StartButton goal={goal} partner={partner} onStart={start} />
+        <StartButton goal={goal} partner={partner} onStart={start} onBlocked={onBlocked} />
+        {goal === 'chat' && <button className="icon" title={tr('实时通话')} aria-label={tr('实时通话')} onClick={onRealtime}><Phone size={15} /></button>}
       </>}
       <button className="icon" title={tr('对话记录')} aria-label={tr('对话记录')} onClick={onLog}><MessagesSquare size={16} />{conv.lines.length > 0 && <em>{conv.lines.length}</em>}</button>
     </div>

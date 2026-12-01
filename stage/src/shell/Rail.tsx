@@ -1,6 +1,6 @@
 // The tools on the left (a character, a caption, text, a picture) and the card that adds a character.
 import { useEffect, useRef, useState } from 'react'
-import { Captions, FolderOpen, Image as ImageIcon, FileBox, Plus, Type, UserPlus, X } from 'lucide-react'
+import { Captions, FolderOpen, Image as ImageIcon, FileBox, Plus, Search, Type, UserPlus, X } from 'lucide-react'
 import { byId, fromFiles, fromKept, fromPngs, mine as accountCharacters, samples, type Pick } from '../library'
 import { PNG_SLOTS, type PngSlot } from '../bodies/png'
 import { forget, kept, type Kept } from '../vault'
@@ -56,6 +56,8 @@ export function AddCharacter({ left, onClose, onSignIn }: { left: number; onClos
   const account = useAccount(), signed = account.status === 'in', closed = account.closed  // a character by its id comes from LivLiv: an account's
   const [err, setErr] = useState('')
   const [id, setId] = useState('')
+  const [query, setQuery] = useState('')
+  const [gender, setGender] = useState<'all' | 'f' | 'm'>('all')
   const [mine, setMine] = useState<Kept[]>([])
   useEffect(() => { void checkConnect() }, [])
   const [png, setPng] = useState(false)
@@ -73,9 +75,17 @@ export function AddCharacter({ left, onClose, onSignIn }: { left: number; onClos
   const drop = (e: React.DragEvent) => {
     const f = [...e.dataTransfer.files].filter((x) => /\.(livliv|zip|vrm)$/i.test(x.name))
     if (!f.length) return
-    e.preventDefault()
+    e.preventDefault(); e.stopPropagation()
     void files(f.slice(0, 1))
   }
+  const needle = query.trim().toLocaleLowerCase()
+  const filteredSamples = list.filter((p) => {
+    if (gender !== 'all' && p.card?.gender !== gender) return false
+    if (!needle) return true
+    return `${p.name} ${p.label ?? ''} ${p.card?.tagline ?? ''} ${p.persona}`.toLocaleLowerCase().includes(needle)
+  })
+  const filteredMine = needle ? mine.filter((k) => k.name.toLocaleLowerCase().includes(needle)) : mine
+  const filteredOwn = own ? (needle ? own.filter((p) => `${p.name} ${p.persona}`.toLocaleLowerCase().includes(needle)) : own) : null
   return (
     <div className="card popover add" style={{ left }} onPointerDown={(e) => e.stopPropagation()}
       onDragOver={(e) => { if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) e.preventDefault() }} onDrop={drop}>
@@ -88,19 +98,25 @@ export function AddCharacter({ left, onClose, onSignIn }: { left: number; onClos
         <input ref={folder} type="file" hidden {...{ webkitdirectory: '' }} onChange={(e) => { void files(e.target.files); e.target.value = '' }} />
         <input ref={file} type="file" accept=".livliv,.zip,.vrm" hidden onChange={(e) => { void files(e.target.files); e.target.value = '' }} />
       </div>
+      <p className="hint drop-hint">{tr("也可将 .vrm、.livliv、角色卡或图片直接拖到舞台上")}</p>
       {png && <PngForm onDone={take} onError={setErr} />}
+      <div className="add-filter">
+        <label className="add-search"><Search size={14} /><input type="search" value={query} aria-label={tr("搜索角色")} placeholder={tr("搜索角色名或特点")} onChange={(e) => setQuery(e.target.value)} /></label>
+        <div className="seg add-gender">{([['all', '全部'], ['f', '女生'], ['m', '男生']] as const).map(([value, label]) =>
+          <button key={value} className={gender === value ? 'on' : ''} onClick={() => setGender(value)}>{tr(label)}</button>)}</div>
+      </div>
       <p className="label">{tr("精选角色")}</p>
-      <div className="grid">
-        {list.map((p) => (
+      {filteredSamples.length > 0 ? <div className="grid">
+        {filteredSamples.map((p) => (
           <button key={p.id} className="pick" title={p.card?.tagline ?? p.persona} onClick={() => take(p)}>
             {p.thumb && <img src={p.thumb} alt="" />}<span>{p.label ?? p.name}</span>
           </button>
         ))}
-      </div>
-      {mine.length > 0 && <>
+      </div> : <p className="hint add-empty">{tr("没有找到匹配的角色")} <button className="link" onClick={() => { setQuery(''); setGender('all') }}>{tr("查看全部")}</button></p>}
+      {filteredMine.length > 0 && <>
         <p className="label">{tr("本机导入过的")}</p>
         <div className="kept">
-          {mine.map((k) => (
+          {filteredMine.map((k) => (
             <div key={k.key} className="kept-row">
               <button className="link" onClick={() => take(fromKept(k))}>
                 {k.name}{k.format && k.format !== 'livliv' && <i className="fmt">{k.format === 'vrm' ? 'VRM' : tr("立绘")}</i>}
@@ -112,10 +128,10 @@ export function AddCharacter({ left, onClose, onSignIn }: { left: number; onClos
           ))}
         </div>
       </>}
-      {own && own.length > 0 && <>
+      {filteredOwn && filteredOwn.length > 0 && <>
         <p className="label">{tr("你在 livliv.ai 的角色")}</p>
         <div className="grid">
-          {own.map((p) => <button key={p.id} className="pick" title={p.persona} onClick={() => take(p)}>{p.thumb && <img src={p.thumb} alt="" />}<span>{p.name}</span></button>)}
+          {filteredOwn.map((p) => <button key={p.id} className="pick" title={p.persona} onClick={() => take(p)}>{p.thumb && <img src={p.thumb} alt="" />}<span>{p.name}</span></button>)}
         </div>
       </>}
       <p className="label split">{tr("从 livliv.ai 增加")}{account.status === 'out' && (closed ? <span>{tr("帐号登录暂未开放")}</span> : <button className="link" onClick={onSignIn}>{tr("登录 livliv.ai")}</button>)}</p>

@@ -1,4 +1,5 @@
 import { imageBackground, pictureFile, usePicture } from './assets'
+import { features } from './core/platform'
 import { getLocale, tr } from './i18n'
 // The right panel. With something selected, its settings: a character's look, who gives it its lines (and its voice),
 // what moves it, how it moves and looks; a subtitle's speaker and style; a text's words. With nothing selected, the
@@ -172,7 +173,10 @@ function VoiceSection({ c, patch, onVoice }: { c: CharacterItem; patch: (p: Part
         </div>
       </> : <p className="hint">{tr("只有字幕")}</p>}
       {a?.voiceError && route !== 'system' && route !== 'none' && <p className="hint error">{tr("上一句没有出声：")}{tr(a.voiceError ?? '')}</p>}
-      {(route === 'api' || route === 'livliv') && <Slider label={tr("角色语音音量")} value={c.tuning.volume} min={0} max={1} step={0.05} show={`${Math.round(c.tuning.volume * 100)}%`} set={(volume) => patch({ tuning: { ...c.tuning, volume } })} />}
+      {(route === 'api' || route === 'livliv') && <>
+        <Slider label={tr("角色语音音量")} value={c.tuning.volume} min={0} max={1} step={0.05} show={`${Math.round(c.tuning.volume * 100)}%`} set={(volume) => patch({ tuning: { ...c.tuning, volume } })} />
+        <Switch label={tr("静音角色声音")} on={c.muted} set={(muted) => patch({ muted })} />
+      </>}
       {route !== 'none' && audition}
     </Section>
   )
@@ -250,11 +254,15 @@ function CharacterPanel({ c, patch, onAccount, onVoice }: { c: CharacterItem; pa
           <textarea rows={3} maxLength={CARD_LIMITS.persona} value={c.persona} placeholder={tr("她是谁、怎么说话，一两句就够")} onChange={(e) => patch({ persona: e.target.value, examples: undefined })} />
         </label>
         {c.style !== undefined && <label className="field"><span>{tr("说话风格")}<small className={`count num${c.style.length > CARD_LIMITS.style ? ' over' : ''}`}>{c.style.length}/{CARD_LIMITS.style}</small></span>
-          <textarea rows={3} maxLength={CARD_LIMITS.style} value={c.style} onChange={(e) => patch({ style: e.target.value, examples: undefined })} />
+          <textarea rows={3} maxLength={CARD_LIMITS.style} value={c.style} placeholder={tr("口癖、语气、回复习惯")} onChange={(e) => patch({ style: e.target.value, examples: undefined })} />
         </label>}
         {c.greeting !== undefined && <label className="field"><span>{tr('开场白')}</span>
           <textarea rows={2} maxLength={400} value={c.greeting} placeholder={tr('没人说话时，它开口的第一句')} onChange={(e) => patch({ greeting: e.target.value })} />
         </label>}
+        {(c.style === undefined || c.greeting === undefined) && <div className="row persona-extras">
+          {c.style === undefined && <button className="link" onClick={() => patch({ style: '' })}>+ {tr('添加说话风格')}</button>}
+          {c.greeting === undefined && <button className="link" onClick={() => patch({ greeting: '' })}>+ {tr('添加开场白')}</button>}
+        </div>}
         <label className="field"><span>{tr('关系设定')}</span><textarea rows={2} maxLength={2000} value={c.relationship ?? ''} placeholder={tr('与操作者和观众是什么关系')} onChange={(event) => patch({ relationship: event.target.value })} /></label>
         <label className="field"><span>{tr('立场与兴趣')}</span><textarea rows={2} maxLength={2000} value={c.stance ?? ''} placeholder={tr('角色坚持的观点、感兴趣的事')} onChange={(event) => patch({ stance: event.target.value })} /></label>
         <div className="field"><span>{tr("每句多长")}</span><Seg value={c.length} options={LENGTHS} set={(length) => patch({ length })} /></div>
@@ -263,8 +271,9 @@ function CharacterPanel({ c, patch, onAccount, onVoice }: { c: CharacterItem; pa
   const lines = c.lines === 'me' && <Section title={tr('台词')}>
       <Switch label={tr("用角色的声音念出来")} on={c.readAloud} set={(readAloud) => patch({ readAloud })} hint={tr("关掉时，打的字只当字幕")} />
     </Section>
+  const drivers = DRIVERS.filter((d) => d.kind !== 'network' || motionSupported() || c.driver === 'network')
   const drive = <Section title={tr("动作由什么驱动")}>
-      <div className="driver-choices"><Seg value={c.driver} options={DRIVERS.map((d) => ({ id: d.kind, label: d.label, hint: d.hint, disabled: d.kind === 'network' && !motionSupported() }))} set={(driver) => patch({ driver })} /></div>
+      <div className="driver-choices"><Seg value={c.driver} options={drivers.map((d) => ({ id: d.kind, label: d.label, hint: d.hint, disabled: d.kind === 'network' && !motionSupported() }))} set={(driver) => patch({ driver })} /></div>
       {tracked && <>
         <Slider commit label={tr("面捕平滑")} value={c.smooth} min={0} max={1} step={0.05} show={(value) => value < 0.35 ? tr("灵敏") : value > 0.65 ? tr("稳") : tr("适中")} set={(smooth) => patch({ smooth })} />
         <Slider commit label={tr("随身体移动")} value={c.tuning.faceFollow} min={0} max={2} step={0.1} show={(value) => `${Math.round(value * 100)}%`} set={(faceFollow) => patch({ tuning: { ...c.tuning, faceFollow } })} />
@@ -321,7 +330,7 @@ function CharacterPanel({ c, patch, onAccount, onVoice }: { c: CharacterItem; pa
       <button key={id} role="tab" aria-selected={page === id} className={page === id ? 'on' : ''} onClick={() => showCardPage(id)}>{tr(label)}</button>)}</div>
     {page === 'body' && <>{looks}{expressions}{motion}</>}
     {page === 'who' && <>{control}{c.lines === 'me' && <DevicePanel character={c} />}{drive}<TrackingPanel c={c} patch={patch} />{lines}</>}
-    {page === 'persona' && <>{c.lines === 'ai' ? persona : <p className="hint card-note">{tr('「AI 来演」时才有人设')}</p>}{voice}{reactions}
+    {page === 'persona' && <>{c.lines === 'ai' ? persona : <div className="card-note"><p className="hint">{tr('「AI 来演」时才有人设')}</p><button className="link" onClick={() => patch(controlSettings('ai'))}>{tr('切换为「AI 来演」')}</button></div>}{voice}{reactions}
       {!voiced && <p className="hint card-note">{tr('这个角色不出声')}</p>}</>}
   </>
 }
@@ -403,11 +412,12 @@ function SceneSettings() {
       }} />
       <div className="field spaced"><span>{tr("背景")}</span>
         <div className="row">
-          {BACKGROUNDS.map((b) => <button key={b.c} className={`swatch${scene.background === b.c ? ' on' : ''}${b.c === 'transparent' ? ' clear' : ''}`}
+          {BACKGROUNDS.filter((b) => features.shell || b.c !== 'transparent' || scene.background === 'transparent').map((b) => <button key={b.c} className={`swatch${scene.background === b.c ? ' on' : ''}${b.c === 'transparent' ? ' clear' : ''}`}
             style={b.c === 'transparent' ? {} : { background: b.c }} title={b.t} aria-label={b.t} onClick={() => { store.set({ background: b.c, backgroundAsset: undefined }); setPictureError('') }} />)}
           <button className="swatch add" title={tr("用一张图片")} aria-label={tr("用一张图片")} onClick={() => { pictureScene.current = scene.id; pic.current?.click() }}><ImagePlus size={13} /></button>
           <input ref={pic} type="file" accept="image/*" hidden onChange={(e) => { picture(e.target.files?.[0]); e.target.value = '' }} />
         </div>
+        {!features.shell && scene.background === 'transparent' && <p className="hint">{tr("网页版输出到 OBS 请改用绿幕背景")}</p>}
       </div>
       {(pictureError || background.error) && <p className="error" role="alert">{pictureError || background.error}</p>}
       <button className="wide" disabled={!characters(scene).length} onClick={() => store.set({ items: arrange(scene) }, 'arrange')}><LayoutGrid size={14} />{tr("自动排好角色")}</button>

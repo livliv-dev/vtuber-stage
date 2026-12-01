@@ -1,4 +1,5 @@
 import { clearKey, readKeyed, writeKeyed } from './core/secrets'
+import { features } from './core/platform'
 import { useSyncExternalStore } from 'react'
 import { aiFetch, loadBrainConfig, previousModelConfig } from './brain'
 import type { Line } from './core/lines'
@@ -12,7 +13,8 @@ import { tr } from './i18n'
 import { personaOf, realtimeInstructions } from './brains/persona'
 import type { MemoryScope } from './memory'
 import { routeMicrophone } from './microphone'
-import { RealtimeConnection, RealtimeHttpError, type ModelEvent, type RealtimeCall, type RealtimeHandlers, type RealtimeOptions, type RealtimeProvider } from './realtime/connection'
+import { REALTIME_VOICES, RealtimeConnection, RealtimeHttpError, type ModelEvent, type RealtimeCall, type RealtimeHandlers, type RealtimeOptions, type RealtimeProvider } from './realtime/connection'
+export { REALTIME_VOICES }
 import { RealtimeSocket, type SocketDeps } from './realtime/socket'
 import { realtimeFailure, realtimeRoute, standardBailian } from './realtime/route'
 import { captureMicrophone, pcmPlayer } from './realtime/audio'
@@ -37,11 +39,14 @@ export function loadRealtime(): RealtimeSettings {
     return settings
   } catch { return realtimeDefaults() }
 }
+const settingsListeners = new Set<() => void>()
+export const onRealtimeSettings = (f: () => void) => { settingsListeners.add(f); return () => { settingsListeners.delete(f) } }
 export function saveRealtime(settings: RealtimeSettings) {
   void writeKeyed(KEY, settings)
+  settingsListeners.forEach((f) => f())
 }
 /** the realtime call's own key cleared (Settings › 连接's 清除), here and in the desktop app's encrypted store */
-export function clearRealtimeKey() { void clearKey(KEY) }
+export function clearRealtimeKey() { void clearKey(KEY); settingsListeners.forEach((f) => f()) }
 /** the desktop app opens a realtime WebSocket (Bailian with a standard key); a web page can't */
 export const realtimeSocketHere = () => typeof window !== 'undefined' && !!window.livlivDesktop?.realtimeSocket
 /** a call's settings as it connects: the key and address (the model's, or the speech API's, where they are the same
@@ -53,6 +58,36 @@ export function realtimeCredentials(settings: RealtimeSettings) {
   const route = realtimeRoute(settings.provider, wanted, settings.model, realtimeSocketHere())
   return { ...settings, key: settings.key || source?.key || '', base: route?.base ?? '', transport: route?.transport ?? 'webrtc', socket: route?.transport === 'websocket' ? route.socket : '', standard: standardBailian(wanted) }
 }
+/** Tests realtime credentials and endpoint reachability without starting a microphone call; returns elapsed seconds. */
+export async function testRealtime(settings: RealtimeSettings, signal?: AbortSignal): Promise<number> {
+  const config = realtimeCredentials(settings)
+  if (settings.provider === 'qwen' && config.standard && !config.base) throw new Error(tr('网页版需填百炼工作空间地址（….maas.aliyuncs.com）'))
+  if (!config.key || !config.base || !config.model) throw new Error(tr('请配置实时通话的接口地址、模型和密钥'))
+  const base = config.base.replace(/\/+$/, '')
+  const url = config.provider === 'openai'
+    ? `${base}/models`
+    : config.standard
+      ? 'https://dashscope.aliyuncs.com/compatible-mode/v1/models'
+      : `${base.replace(/\/(?:compatible-mode\/v1|api\/v1)$/, '')}/api/v1/models`
+  const t0 = performance.now()
+  let response: Response
+  try {
+    response = await aiFetch(url, { method: 'GET', signal, headers: { Authorization: `Bearer ${config.key}` } })
+  } catch (error) {
+    if (!features.appScheme && error instanceof TypeError && !signal?.aborted) {
+      throw new Error(tr('浏览器跨域限制，无法预先测试该地址；可先保存，再直接发起实时通话验证'))
+    }
+    throw error
+  }
+  if (response.status === 401 || response.status === 403 || response.status === 429) {
+    throw new Error(realtimeFailure(config.provider, response.status, await response.text().catch(() => '')))
+  }
+  if (!response.ok && !(config.provider === 'qwen' && !config.standard && response.status === 404)) {
+    throw new Error(realtimeFailure(config.provider, response.status, await response.text().catch(() => '')))
+  }
+  return (performance.now() - t0) / 1000
+}
+
 type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking' | 'paused' | 'error'
 type State = { phase: Phase; character: string; until: number; error: string }
 let state: State = { phase: 'idle', character: '', until: 0, error: '' }

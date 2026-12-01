@@ -14,11 +14,12 @@ import { AUDIENCES, YOUS, optionsOf, startLabel, youHint, type StartOptions } fr
 import { firstLineStart, planNow } from './start'
 import { chatSourceOn, liveSetup, useLiveSetup, warmupFor } from './liveSetup'
 
-export function StartButton({ goal, partner, onStart }: { goal: Goal; partner: boolean; onStart: () => void }) {
+export function StartButton({ goal, partner, onStart, onBlocked }: { goal: Goal; partner: boolean; onStart: () => void; onBlocked?: (reason: string) => void }) {
   const { scene } = useScene(), conv = useConversation(), options = optionsOf(scene.talk, goal, partner), label = startLabel(goal, partner, options)
   if (!label) return null
-  const plan = planNow(goal, options)
-  return <button className="primary start-button" disabled={conv.running || 'blocked' in plan} title={'blocked' in plan ? tr(plan.blocked) : undefined} onClick={onStart}><Play size={14} />{tr(label)}</button>
+  const plan = planNow(goal, options), blocked = 'blocked' in plan ? plan.blocked : ''
+  return <button className={`primary start-button${blocked ? ' blocked' : ''}`} disabled={conv.running} title={blocked ? tr(blocked) : undefined}
+    onClick={() => { if (blocked) onBlocked?.(blocked); else onStart() }}><Play size={14} />{tr(label)}</button>
 }
 
 /** the three rows, short, beside the button: a click opens them in full */

@@ -286,6 +286,7 @@ export class Actor {
     }
   }
   get canCalibrate() { return !!this.face?.face || !!this.input?.canCalibrate }
+  get micActive() { return !!this.mic }
   calibrate() {
     if (this.face?.face) this.face.calibrate()
     else if (!this.input?.calibrate()) return
