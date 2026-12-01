@@ -114,6 +114,13 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent-soft); outli
 .topbar .stream-entry { border-color: #b9c6e3; background: #edf2ff; color: #29416c; padding-inline: 11px; font-weight: 650; }
 .topbar .stream-entry:hover, .topbar .stream-entry.on { border-color: #6f86bc; background: #e1e9fd; color: #1c325c; }
 .mark { display: block; height: 26px; width: auto; flex: none; }
+.mark-link { display: block; flex: none; border-radius: 6px; }
+.topbar .github-link { display: inline-flex; align-items: center; justify-content: center; padding: 6px; border-radius: 9px; color: var(--fg-2); flex: none; }
+.topbar .github-link:hover { background: var(--hover); color: var(--fg); }
+.topbar .github-link:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+.topbar .create-button { gap: 6px; color: #7350aa; background: linear-gradient(110deg, #fff0f5, #eeeaff); border-color: #e6dcf5; }
+.topbar .create-button:hover:not(:disabled) { background: linear-gradient(110deg, #ffe8f1, #e6e0ff); color: #5f3f99; }
+.create-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; font-size: 12px; }
 .topbar .name { width: 200px; border-color: transparent; background: transparent; font-weight: 500; }
 .topbar .name:hover { border-color: var(--line); }
 .topbar .name:focus { background: #fff; border-color: var(--fg-3); }
@@ -584,6 +591,8 @@ button.link.get { padding: 0; font-size: 12px; }
 @media (max-width: 1199px) {
   .topbar .name { width: 125px; }
   .seg.mode .mode-label { display: none; }
+  .topbar .create-button .create-label { display: none; }
+  .topbar .create-button { padding: 5px 8px; }
   .seg.mode button { padding: 5px 8px; }
   .topbar .left { gap: 6px; }
   .solo-status { left: 232px; right: 316px; gap: 9px; }
@@ -668,11 +677,13 @@ input,textarea { min-width:0 }
 
 /* Keep navigation and close available while long settings forms scroll. */
 .popover.settings { display:flex;flex-direction:column;padding:0;overflow:hidden }
-/* the age question over everything: a padded card of its own */
+/* the small questions over everything (the age question, a guest's sign-in): a padded card of their own */
 .popover.settings.age-check { width: 400px; padding: 20px 22px 18px; gap: 8px; overflow: visible; }
 .popover.settings.age-check header .title { font-size: 17px; line-height: 24px; font-weight: 650; }
 .popover.settings.age-check .hint { margin: 0; }
 .popover.settings.age-check .row.end { display: flex; margin-top: 10px; gap: 8px; justify-content: flex-end; }
+.guest-gate .row.end .later { margin-right: auto; }  /* 先逛逛 apart from 注册 / 登录 */
+.guest-gate:focus { outline: none; }  /* the prompt holds the focus itself (GuestGate.tsx) */
 .settings-head { flex:none;padding:14px 16px 0 }
 .settings-head>header { display:flex;align-items:center;justify-content:space-between;margin-bottom:8px }
 .settings-body { min-height:0;overflow-y:auto;padding:0 16px 16px;overscroll-behavior:contain }
@@ -948,6 +959,21 @@ button.account-cta:hover:not(:disabled) { background:#68549e;border-color:#68549
 .tab-gate .hint { margin: 0; text-wrap: balance; }
 .tab-gate .warn { color: #a05a00; }
 @media (max-width: 700px) { .site-ways { grid-template-columns: 1fr; } }
+/* livliv.ai/stage (DesktopNotice.tsx): what the desktop app adds, where the welcome stood */
+.desktop-notice { position: absolute; left: 50%; bottom: 136px; transform: translateX(-50%); width: min(460px, calc(100vw - 32px)); padding: 18px 20px 16px; z-index: var(--z-pop); }
+.desktop-notice .big { font-size: 17px; line-height: 24px; font-weight: 600; margin: 0 0 4px; }
+.desktop-notice .hint { margin: 0 0 10px; }
+.desktop-notice ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; line-height: 19px; }
+.desktop-notice li { display: flex; gap: 8px; align-items: flex-start; }
+.desktop-notice li svg { flex: none; margin-top: 3px; color: var(--fg-3); }
+.desktop-notice .hint.after { margin: 12px 0 0; text-wrap: pretty; }
+/* Japanese breaks between phrases, not inside a word (Chromium; others break as before) */
+:lang(ja) .desktop-notice { word-break: auto-phrase; }
+.desktop-notice .hint.after a { color: var(--accent); text-decoration: none; font-weight: 500; }
+.desktop-notice .hint.after a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.desktop-notice .row.end { justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.desktop-notice .row.end button { display: inline-flex; align-items: center; gap: 6px; }
+.about-links button.link { padding: 0; font-size: 12px; height: auto; }
 /* a character card imported as the persona (CardImport.tsx): what came over, what didn't */
 .card-import { margin: 0 0 12px; }
 .card-import-result { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--hover); }

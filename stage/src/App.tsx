@@ -22,6 +22,8 @@ import { tr, useLocale } from './i18n'
 import { features } from './core/platform'
 import { linkedAs, linkedId, openLinked } from './entry'
 import { PhoneIntro } from './SiteIntro'
+import { closeGuestGate, GuestGate, useGuestGate } from './GuestGate'
+import { closeDesktopNotice, DesktopNotice, showDesktopNotice, useDesktopNotice } from './DesktopNotice'
 import { beginDemo, ensureTrio } from './shell/demoStart'
 import { StartPage } from './shell/StartPage'
 import { Checklist, type Fix } from './shell/Checklist'
@@ -138,6 +140,16 @@ export default function App() {
   const pendingFirstLine = useRef('')
   const [blockedNotice, setBlockedNotice] = useState('')
   useEffect(() => { if (pop !== 'checklist' && blockedNotice) setBlockedNotice('') }, [pop, blockedNotice])
+  // livliv.ai/stage: a visitor not signed in is asked to after three minutes (GuestGate.tsx)
+  const gated = useGuestGate()
+  // livliv.ai/stage in a browser on a computer: DesktopNotice opens contextually when the user clicks a desktop-only
+  // upgrade link (OBS, Settings → General, local models) instead of ambushing them right after closing the start page.
+  const notice = useDesktopNotice()
+  const staged = scene.items.length > 0  // an empty stage shows the start page in its place
+  const noticeShown = notice && staged && !pop && !gated && !ageAsk
+  const openDesktopNotice = features.host === 'site' && !features.shell && !phone && !navigator.userAgent.includes('OBS/')
+    ? () => { ui.set({ forStart: false, settingsTab: 'general', back: null, pop: null }); showDesktopNotice() }
+    : undefined
   useEffect(() => {
     if (!conv.needModel) return
     talk.modelAsked()
@@ -212,7 +224,7 @@ export default function App() {
     else ui.set({ settingsTab: 'general', pop: 'settings' })
   }
   useShortcuts({
-    escape: () => { if (menu) setMenu(null); else if (pop) ui.set({ forStart: false, pop: null }); else if (store.selected()) store.select(null); else if (store.mode() === 'show' && !phone) store.setMode('edit') },
+    escape: () => { if (gated) closeGuestGate(); else if (menu) setMenu(null); else if (pop) ui.set({ forStart: false, pop: null }); else if (noticeShown) closeDesktopNotice(); else if (store.selected()) store.select(null); else if (store.mode() === 'show' && !phone) store.setMode('edit') },
     help: () => ui.toggle('help'),
     zoom: setZoom,
     bare: () => setBare((b) => !b),
@@ -251,6 +263,7 @@ export default function App() {
       {show ? (phone ? <PhoneIntro onDemo={() => beginDemo()} /> : <ShowControls goal={goal} partner={partner} onStart={startNow} />) : <>
         <TopBar onTemplate={template} />
         <CrowdNotice insets={insets} />
+        {noticeShown && <DesktopNotice />}
         <Rail folded={leftFolded} onFold={foldLeft} />
         {((pop === 'start' && scene.items.length > 0) || (narrow && !scene.items.length && !pop)) && <div className="start-overlay"><StartPage onGoal={(g, p) => void pickGoal(g, p)} onTemplate={template} onAdd={() => ui.setPop('add')} onClose={() => ui.setPop(null)} /></div>}
         {bare ? <PanelTab onOpen={() => setBare(false)} /> : <Panel onFold={() => setBare(true)} onAccount={ui.openAccount} onVoice={(id) => ui.openModels('speech', false, null, id)} />}
@@ -268,15 +281,16 @@ export default function App() {
         {pop === 'realtime' && <Suspense fallback={null}><RealtimePanel onClose={() => ui.setPop(null)} onSettings={() => ui.openModels('realtime', false, 'realtime')} /></Suspense>}
         {log && <Suspense fallback={null}><Transcript view={logView} setView={(view) => ui.set({ logView: view })} onClose={() => ui.set({ log: false })} right={bare ? 80 : 324} /></Suspense>}
         {pop === 'add' && <AddCharacter left={228} onClose={() => ui.setPop(null)} onSignIn={() => ui.set({ settingsTab: 'account', pop: 'settings' })} />}
-        {pop === 'settings' && <><div className="scrim" onPointerDown={ui.closeSettings} /><Suspense fallback={null}><SettingsCard key={voiceSetup ?? 'settings'} forVoice={voiceSetup} initialTab={settingsTab} initialModel={settingsModel} forStart={forStart} returns={back !== null} onContinue={continueAfterModel} onResetLayout={resetLayout} onAdd={() => ui.set({ forStart: false, pop: 'add' })} onClose={ui.closeSettings} /></Suspense></>}
+        {pop === 'settings' && <><div className="scrim" onPointerDown={ui.closeSettings} /><Suspense fallback={null}><SettingsCard key={voiceSetup ?? 'settings'} forVoice={voiceSetup} initialTab={settingsTab} initialModel={settingsModel} forStart={forStart} returns={back !== null} onContinue={continueAfterModel} onResetLayout={resetLayout} onAdd={() => ui.set({ forStart: false, pop: 'add' })} onDesktop={openDesktopNotice} onClose={ui.closeSettings} /></Suspense></>}
         {kept('record') && <Kept on={pop === 'record'}><RecordCard onClose={() => ui.setPop(null)} onVoices={() => ui.openModels('speech', false, 'record')} /></Kept>}
-        <OutputPanel open={pop === 'output'} onClose={() => ui.setPop(null)} />
+        <OutputPanel open={pop === 'output'} onClose={() => ui.setPop(null)} onDesktop={openDesktopNotice} />
         {pop === 'help' && <Help onClose={() => ui.setPop(null)} />}
         {menu && <ContextMenu at={menu} close={() => setMenu(null)} />}
 
       </>}
       {ageAsk && <AgeDialog onAnswer={(adult) => void answerAge(adult)} />}
       {dropping && <div className="drop-overlay" aria-hidden="true"><div className="drop-card">{tr('松开即可导入：角色模型、角色卡、项目包或图片')}</div></div>}
+      <GuestGate shown={gated} />
       {note && <div className="toast">{note}</div>}
     </div>
   )

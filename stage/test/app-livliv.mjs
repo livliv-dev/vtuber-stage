@@ -3,7 +3,8 @@
 // livliv.ai's switch, off; turned on, it starts the connect code (shown in its row, the site's page opened), and once
 // allowed livliv.ai is on, its text and its voices. Signed in (a kept token): on from the start, a line is asked of
 // livliv.ai's text with the app's token and voiced by /say in its own voice, and on the system voice not. A copy hosted
-// anywhere else offers no livliv.ai. Nothing is spent.
+// anywhere else offers no livliv.ai. The app's 创建角色 opens livliv.ai's page in the browser; elsewhere there is
+// none. Nothing is spent.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { readFile } from 'node:fs/promises'
@@ -54,13 +55,23 @@ try {
     })
     const page = await context.newPage()
     page.setDefaultTimeout(testTimeout(30000)); page.on('pageerror', (e) => errors.push(e.message))
+    await page.clock.install()  // runs as usual; siteOnly moves it past the guest prompt's three minutes
     await page.goto(origin + path, { waitUntil: 'networkidle' })
     return { page, context }
   }
   const row = (page) => page.locator('.model-form .providers button').allInnerTexts()
   const livliv = (page) => page.locator('.connect-section.livliv')
-  /** livliv.ai/stage's own parts (the web branch): the way to make a character, the logo link */
-  const siteOnly = (page) => page.locator('.topbar .create-button, .topbar a.mark-link, .create-link').count()
+  /** livliv.ai/stage's own parts in a browser (the web branch), none of which the app or a copy hosted elsewhere shows:
+   *  the GitHub mark, the note on the desktop app, the guest's sign-in prompt (past its three minutes), About's 桌面版 */
+  const siteOnly = async (page) => {
+    await page.clock.fastForward(181_000); await page.waitForTimeout(300)
+    await page.locator('.topbar button[title="设置"]').click()
+    await page.locator('.settings-tabs button', { hasText: '通用' }).click()
+    const about = await page.locator('.general-about button.link', { hasText: '桌面版' }).count()
+    await page.keyboard.press('Escape')
+    return { github: await page.locator('.topbar a.github-link').count(), notice: await page.locator('.desktop-notice').count(), prompt: await page.locator('.guest-gate').count(), about }
+  }
+  const none = { github: 0, notice: 0, prompt: 0, about: 0 }
   /** the console's model tag (the status line's first) and the way into Settings → 连接 */
   const chip = (page) => page.locator('.status-line .st-tag').first().innerText()
   const models = (page) => page.locator('.status-line .st-tag').first().click()
@@ -101,7 +112,14 @@ try {
   await page.evaluate(() => { for (const c of window.__stage.store.get().items.filter((i) => i.kind === 'character')) window.__stage.store.patch(c.id, { voice: { ...c.voice, source: 'system' } }) })
   const system = await first(() => window.__stage.talk.start())
   assert.deepEqual(system, { text: { model: 'livliv', auth: `Bearer ${TOKEN}` }, voice: null }, 'on the system voice: no voice asked of the site')
-  assert.equal(await siteOnly(page), 0, "main has none of livliv.ai/stage's own parts (they live on the web branch)")
+  // making a character: livliv.ai's page, opened in the browser (the app sends outside addresses there)
+  await page.locator('.topbar .create-button').click()
+  assert.deepEqual((await page.evaluate(() => window.opened)).at(-1), 'https://livliv.ai/discover?new=1')
+  assert.equal(await page.locator('.topbar a.mark-link').getAttribute('href'), 'https://livliv.ai/')
+  await page.locator('.rail button.tool', { hasText: '角色' }).click()
+  assert.equal(await page.locator('.popover.add .create-link').count(), 1, 'the add card\'s way too')
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await siteOnly(page), none, "none of the site's own parts in the app")
   await context.close()
 
   // a copy of Stage hosted anywhere else (neither the site nor the app): no livliv.ai
@@ -109,7 +127,13 @@ try {
   await models(page)
   assert.equal(await livliv(page).count(), 0, 'no livliv.ai outside the site and the app')
   assert.ok(!(await row(page)).includes('livliv.ai'))
-  assert.equal(await siteOnly(page), 0, "nor the site's own parts")
+  assert.equal(await page.locator('.topbar .create-button').count(), 0, 'no way to livliv.ai either')
+  assert.equal(await page.locator('.topbar a.mark-link').count(), 0)
+  await page.keyboard.press('Escape')
+  await page.locator('.rail button.tool', { hasText: '角色' }).click()
+  assert.equal(await page.locator('.popover.add .create-link').count(), 0, 'nor in the add card')
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await siteOnly(page), none, "nor the site's own parts")
   await context.close()
 
   assert.deepEqual(errors, [])

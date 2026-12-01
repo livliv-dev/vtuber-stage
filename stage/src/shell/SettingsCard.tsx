@@ -33,9 +33,9 @@ export function SettingsCard({ onClose, onAdd, onDesktop, initialTab, initialMod
       </div><div className="settings-body">
       {found && <div className="settings-found">{found.length ? found.map((entry) => <button key={entry.label} className="item" onClick={() => { setTab(entry.tab); if (entry.section) setFocus(entry.section); setQuery('') }}><b>{tr(entry.label)}</b><span>{tr(({ general: '通用', ai: '连接', hotkeys: '全局热键', account: 'livliv.ai 帐号' } as const)[entry.tab])}</span></button>) : <p className="hint">{tr('没有找到')}</p>}</div>}
       {!found && <>
-      {tab === 'general' && <GeneralPanel onDesktop={onDesktop} onResetLayout={onResetLayout} />}
+      {tab === 'general' && <GeneralPanel onDesktop={features.host === 'site' && !features.shell ? onDesktop : undefined} onResetLayout={onResetLayout} />}
       {tab === 'hotkeys' && features.globalHotkeys && <HotkeysPanel />}
-      {tab === 'ai' && <Connections key={focus} focus={focus} forStart={forStart} forVoice={forVoice} onAccount={() => setTab('account')} onContinue={onContinue} onDesktop={onDesktop} onDone={forStart || returns || forVoice ? onClose : undefined} />}
+      {tab === 'ai' && <Connections key={focus} focus={focus} forStart={forStart} forVoice={forVoice} onAccount={() => setTab('account')} onContinue={onContinue} onDesktop={features.host === 'site' && !features.shell ? onDesktop : undefined} onDone={forStart || returns || forVoice ? onClose : undefined} />}
       {tab === 'account' && <AccountPanel onAdd={onAdd} />}
       </>}
       </div>

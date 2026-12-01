@@ -1,11 +1,11 @@
 // The tools on the left (a character, a caption, text, a picture) and the card that adds a character.
 import { useEffect, useRef, useState } from 'react'
-import { Captions, FolderOpen, Image as ImageIcon, FileBox, Plus, Search, Type, UserPlus, X } from 'lucide-react'
+import { Captions, ExternalLink, FolderOpen, Image as ImageIcon, FileBox, Plus, Search, Sparkles, Type, UserPlus, X } from 'lucide-react'
 import { byId, fromFiles, fromKept, fromPngs, mine as accountCharacters, samples, type Pick } from '../library'
 import { PNG_SLOTS, type PngSlot } from '../bodies/png'
 import { forget, kept, type Kept } from '../vault'
 import { bubbleFor, captionBar, newCharacter, store, uid } from '../scene'
-import { checkConnect, useAccount } from '../livliv'
+import { checkConnect, openCreate, useAccount } from '../livliv'
 import { pictureFile } from '../assets'
 import { checkPicture } from '../modelCheck'
 import { SidebarToggle } from '../SidebarToggle'
@@ -139,6 +139,7 @@ export function AddCharacter({ left, onClose, onSignIn }: { left: number; onClos
         <input value={id} disabled={!signed} placeholder={tr("角色 ID，网址里 /c/ 后面那段")} onChange={(e) => setId(e.target.value)} />
         <button disabled={!signed || !id.trim()} onClick={async () => { try { take(await byId(id.trim())) } catch (e) { setErr((e as Error).message) } }}>{tr("放上来")}</button>
       </div>
+      {features.points && <button className="link create-link" onClick={openCreate}><Sparkles size={13} />{tr("在 livliv.ai 创建新角色")}<ExternalLink size={11} /></button>}
       {err && <p className="err">{tr(err)}</p>}
     </div>
   )

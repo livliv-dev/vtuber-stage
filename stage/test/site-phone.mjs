@@ -92,6 +92,39 @@ try {
     await context.close()
   }
 
+  {
+    // a signed-in phone visitor can chat directly with a character inside the lightweight phone bar, staying in show mode
+    const context = await browser.newContext({ viewport: narrow })
+    await context.addInitScript(() => { localStorage.setItem('livliv-stage:locale', 'zh-Hans') })
+    await context.route('**/*', (route) => {
+      const req = route.request(), url = new URL(req.url())
+      if (url.pathname === '/api/me') return route.fulfill({ json: { signed_in: true, email: 'member@example.test', points: 50, plan: 'free' } })
+      if (url.pathname === '/api/stage/v1/chat/completions') {
+        const body = req.postDataJSON()
+        if (body.stream) {
+          const chunk = (delta, finish = null) => 'data: ' + JSON.stringify({ id: 'p', object: 'chat.completion.chunk', model: 'livliv', created: 1, choices: [{ index: 0, delta, finish_reason: finish }] }) + '\n\n'
+          return route.fulfill({ contentType: 'text/event-stream', body: chunk({ role: 'assistant', content: '你好呀，在手机上也能聊！' }) + chunk({}, 'stop') + 'data: [DONE]\n\n' })
+        }
+        return route.fulfill({ json: { choices: [{ message: { content: JSON.stringify({ text: '你好呀，在手机上也能聊！', emotion: 'happy', action: 'nod' }) } }] } })
+      }
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 404, json: { detail: 'none' } })
+      return url.hostname === '127.0.0.1' || ['blob:', 'data:'].includes(url.protocol) ? route.continue() : route.abort()
+    })
+    const page = await context.newPage(); page.setDefaultTimeout(testTimeout(30000)); page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
+    await page.waitForFunction(() => [...window.__stage.actors.values()].length === 3 && [...window.__stage.actors.values()].every((a) => a.status === 'ready'), null, { timeout: testTimeout(60000) })
+    await page.evaluate(() => { for (const c of window.__stage.store.get().items.filter((i) => i.kind === 'character')) window.__stage.store.patch(c.id, { muted: true }) })
+    await page.locator('.phone-quick-chat input').fill('你好')
+    await page.locator('.phone-quick-chat button[type="submit"]').click()
+    await page.locator('.phone-chat').waitFor()
+    await page.waitForFunction(() => { const c = window.__stage.conversation(); return c.running && c.mode === 'chat' && c.lines.some((l) => !l.human && l.text.includes('手机上也能聊')) })
+    assert.equal(await mode(page), 'show', 'mobile chat stays in lightweight show mode')
+    assert.equal(await page.locator('.topbar').count(), 0, 'no desktop editor topbar during mobile chat')
+    await page.locator('.phone-chat button[aria-label="停止"]').click()
+    await page.locator('.phone-quick-chat').waitFor()
+    await context.close()
+  }
+
   assert.deepEqual(errors, [])
   console.log('test:site-phone passed')
 } finally {

@@ -3,7 +3,7 @@
 import { PRODUCT } from '../core/product'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, Menu, CircleHelp, FolderOpen, LayoutTemplate, LoaderCircle, Volume2, MonitorPlay, Pencil, Play, Redo2, Save, Settings, Undo2 } from 'lucide-react'
+import { ChevronDown, Menu, CircleHelp, FolderOpen, LayoutTemplate, LoaderCircle, Volume2, MonitorPlay, Pencil, Play, Redo2, Save, Settings, Sparkles, Undo2 } from 'lucide-react'
 import { playDemo } from '../brain'
 import { talk } from '../conversation'
 import { store, useScene } from '../scene'
@@ -13,6 +13,8 @@ import { downloadProject, openProject, projectFile } from '../project'
 import { ScenesMenu } from '../ScenesMenu'
 import { tr } from '../i18n'
 import { features } from '../core/platform'
+import { openCreate, siteUrl } from '../livliv'
+import { GitHubLink } from '../GitHubLink'
 import { ui, useUi } from './ui'
 import { useNarrow } from './hooks'
 import { FriendState } from './Cast'
@@ -48,7 +50,10 @@ export function TopBar({ onTemplate }: { onTemplate: (id: TemplateId) => void })
   return (
     <header className="topbar" onPointerDown={(e) => e.stopPropagation()}>
       <div className="left">
-        <button className="brand-home" title={tr("开始页")} aria-label={tr("开始页")} onClick={onStartPage}><img className="mark" src={`${import.meta.env.BASE_URL}${PRODUCT.mark}`} alt={PRODUCT.name} /></button>
+        {/* on the site and in the app the logo leads to livliv.ai's home (a new tab, or the browser); elsewhere it opens the start page */}
+        {features.points ? <a className="mark-link" href={siteUrl('/')} target="_blank" rel="noopener" title={tr("livliv.ai 首页")}>
+          <img className="mark" src={`${import.meta.env.BASE_URL}${PRODUCT.mark}`} alt={PRODUCT.name} /></a>
+          : <button className="brand-home" title={tr("开始页")} aria-label={tr("开始页")} onClick={onStartPage}><img className="mark" src={`${import.meta.env.BASE_URL}${PRODUCT.mark}`} alt={PRODUCT.name} /></button>}
         <div className="menu-anchor scene-switcher"><input className="name" value={scene.name} aria-label={tr("舞台名字")} onChange={(e) => store.set({ name: e.target.value })} /><button className={pop === "scenes" ? "icon on" : "icon"} title={tr("切换镜头")} aria-expanded={pop === "scenes"} onClick={() => toggle("scenes")}><ChevronDown size={15} /></button>{pop === "scenes" && <ScenesMenu close={() => toggle(null)} onStartPage={() => { toggle(null); onStartPage() }} />}</div>
       </div>
       <div className="seg mode">
@@ -69,6 +74,8 @@ export function TopBar({ onTemplate }: { onTemplate: (id: TemplateId) => void })
             </div>
           )}
         </div>
+        {/* back to making a character on livliv.ai: in a new tab (the browser in the app), so the stage stays */}
+        {features.points && <button className="create-button" title={tr("在 livliv.ai 创建新角色")} onClick={openCreate}><Sparkles size={15} /><span className="create-label">{tr("创建角色")}</span></button>}
         <button className={pop === 'mixer' ? 'icon on' : 'icon'} title={tr('调音台')} onClick={() => toggle('mixer')}><Volume2 size={16} /></button>
         <RecordButton on={pop === 'record'} toggle={() => toggle('record')} />
         <button className="primary output-button" title={tr("输出到 OBS")} onClick={() => toggle('output')}><MonitorPlay size={15} />{narrow ? 'OBS' : tr("输出到 OBS")}</button>
@@ -91,6 +98,7 @@ export function TopBar({ onTemplate }: { onTemplate: (id: TemplateId) => void })
         </div>}
         <button className={`icon${pop === 'settings' ? ' on' : ''}`} title={tr("设置")} onClick={() => toggle('settings')}><Settings size={16} /></button>
         <button className={`icon${pop === 'help' ? ' on' : ''}`} title={tr("快捷键（?）")} onClick={() => toggle('help')}><CircleHelp size={16} /></button>
+        {features.host === 'site' && <GitHubLink />}
       </div>
       {io && createPortal(<div className="project-progress" role="dialog" aria-modal="true" onKeyDown={(event) => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); task.current?.abort() } if (event.key === 'Tab') { event.preventDefault(); event.currentTarget.querySelector('button')?.focus() } }} aria-label={tr(io === 'open' ? '正在打开项目…' : '正在保存项目…')}>
         <div className="card"><LoaderCircle className="spin" size={22} /><b>{tr(io === 'open' ? '正在打开项目…' : '正在保存项目…')}</b>{io === 'save' && <progress value={progress} max={1} />}<button autoFocus onClick={() => task.current?.abort()}>{tr('取消')}</button></div>

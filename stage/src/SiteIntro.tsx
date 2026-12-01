@@ -11,6 +11,7 @@ import { talk, useConversation } from './conversation'
 import type { Line } from './core/lines'
 import { features } from './core/platform'
 import { signInUrl } from './host'
+import { openCreate } from './livliv'
 import { participants, uid, useScene } from './scene'
 
 const CAST = ['d03ft', 'k01', 'v04']
@@ -108,5 +109,7 @@ export function PhoneIntro({ onDemo }: { onDemo: () => Promise<void> }) {
     </div> : features.host === 'site' ? <a className="button primary phone-signin" href={signInUrl()}><MessageCircle size={14} />{tr('登录即可在手机和角色聊天')}</a> : null}
     <p className="hint">{tr('编辑、摄像头和接模型，请在电脑上打开这个页面。')}</p>
     <button onClick={() => void copy()}>{copied ? <Check size={14} /> : <Copy size={14} />}{tr(copied ? '已复制' : '复制链接')}</button>
+    {/* making a character works on a phone too: the site's own page */}
+    <button className="link" onClick={openCreate}>{tr('在 livliv.ai 创建新角色')}</button>
   </div>
 }

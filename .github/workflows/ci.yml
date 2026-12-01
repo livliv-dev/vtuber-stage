@@ -56,6 +56,10 @@ jobs:
           # word (test/prompts), and how much one model call carries at most (test/budget)
           - name: traces
             suites: traces prompts budget
+          # livliv.ai/stage's own parts (this web branch): the guest's sign-in prompt, the ways to livliv.ai, the note on
+          # the desktop app
+          - name: site
+            suites: guest create desktop-notice
     defaults:
       run:
         working-directory: stage

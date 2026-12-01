@@ -105,6 +105,11 @@ export async function checkConnect() {
 }
 /** a session kept from an earlier sign-in (the desktop app), before the site has said whether it still holds */
 export const hasSession = () => !!token()
+/** where LivLiv's pages are: this site's own on livliv.ai/stage, livliv.ai's address in the desktop app (opened in the
+ *  browser); `page` a path of the site. Only used where LivLiv is (features.points) */
+export const siteUrl = (page = '/') => (features.host === 'site' ? page : `https://livliv.ai${page}`)
+/** the site's page for making a character (its create entry), in a new tab: the stage and its work stay as they are */
+export const openCreate = () => { window.open(siteUrl('/discover?new=1'), '_blank', 'noopener') }
 /** the session the desktop app keeps, as a model key for livliv.ai's text ('' on the site: its cookie) */
 export const sessionToken = () => token()
 const device = () => (!features.shell ? tr("浏览器") : /Mac/i.test(navigator.platform) ? 'Mac' : /Win/i.test(navigator.platform) ? 'Windows' : /Linux/i.test(navigator.platform) ? 'Linux' : tr("浏览器"))
