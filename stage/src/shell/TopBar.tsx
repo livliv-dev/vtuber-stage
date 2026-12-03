@@ -1,9 +1,10 @@
 // The top bar: the stage's name and its menu, edit / show, undo, templates, the mixer, 录制, 输出到 OBS, the project,
-// settings and the keys; on a phone, one menu for what doesn't fit.
+// settings and the keys, and on livliv.ai/stage on a computer 下载桌面版 (DesktopNotice.tsx) and the GitHub mark; on a
+// phone, one menu for what doesn't fit.
 import { PRODUCT } from '../core/product'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, Menu, CircleHelp, FolderOpen, LayoutTemplate, LoaderCircle, Volume2, MonitorPlay, Pencil, Play, Redo2, Save, Settings, Sparkles, Undo2 } from 'lucide-react'
+import { ChevronDown, Download, Menu, CircleHelp, FolderOpen, LayoutTemplate, LoaderCircle, Volume2, MonitorPlay, Pencil, Play, Redo2, Save, Settings, Sparkles, Undo2 } from 'lucide-react'
 import { playDemo } from '../brain'
 import { talk } from '../conversation'
 import { store, useScene } from '../scene'
@@ -20,7 +21,7 @@ import { useNarrow } from './hooks'
 import { FriendState } from './Cast'
 import { RecordButton } from './RecordCard'
 
-export function TopBar({ onTemplate }: { onTemplate: (id: TemplateId) => void }) {
+export function TopBar({ onTemplate, onDesktop }: { onTemplate: (id: TemplateId) => void; onDesktop?: () => void }) {
   const { pop, castOpen } = useUi(), toggle = ui.toggle, say = ui.say
   const onStartPage = () => ui.setPop('start'), onCast = () => ui.set((now) => ({ castOpen: !now.castOpen }))
   const { scene, canUndo, canRedo } = useScene()
@@ -98,6 +99,7 @@ export function TopBar({ onTemplate }: { onTemplate: (id: TemplateId) => void })
         </div>}
         <button className={`icon${pop === 'settings' ? ' on' : ''}`} title={tr("设置")} onClick={() => toggle('settings')}><Settings size={16} /></button>
         <button className={`icon${pop === 'help' ? ' on' : ''}`} title={tr("快捷键（?）")} onClick={() => toggle('help')}><CircleHelp size={16} /></button>
+        {onDesktop && !narrow && <button className="desktop-entry" title={tr("下载桌面版")} onClick={onDesktop}><Download size={15} /><span className="desktop-label">{tr("下载桌面版")}</span></button>}
         {features.host === 'site' && <GitHubLink />}
       </div>
       {io && createPortal(<div className="project-progress" role="dialog" aria-modal="true" onKeyDown={(event) => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); task.current?.abort() } if (event.key === 'Tab') { event.preventDefault(); event.currentTarget.querySelector('button')?.focus() } }} aria-label={tr(io === 'open' ? '正在打开项目…' : '正在保存项目…')}>

@@ -1,13 +1,14 @@
 import { tr } from './i18n'
 // livliv.ai/stage on a computer: what the web version can't do, each something the desktop app can, and where to get
-// it. Opened contextually from web-only upgrade links (OBS output, Settings → General desktop card & About, and local
-// model hints) instead of ambushing visitors right after closing the start page; never with the sign-in prompt or a
-// panel open, never on a phone (its intro says to use a computer), nor in OBS. Only the browser's limits, not the
-// plan's (recording length and the mark): the WebGL contexts (contexts.ts: 15 in a browser, 30 in the app), a green
-// output that stops when covered (outputFeed.ts; the app's can be transparent), no 联播 (its relay runs on your
-// computer), no phone or network face tracking (desktop tracking), no global hotkeys, the services a browser can't
-// call: models and voices on this computer, any other API (brain.ts PROVIDERS_HERE, voiceApi.ts SPEECH_HERE), and AIRI
-// with a window or a game (brains/select.ts: the web build runs it for 持续聊天 only).
+// it. Opens by itself once per browser, after the first start page is closed with nothing else open (App.tsx); after
+// that from the top bar's 下载桌面版 and the web-only links (OBS output, Settings → General desktop card & About, local
+// model hints). Never with the sign-in prompt or a panel open, never on a phone (its intro says to use a computer),
+// nor in OBS or the desktop app. Only the browser's limits, not the plan's (recording length and the mark): the WebGL contexts
+// (contexts.ts: 15 in a browser, 30 in the app), a green output that stops when covered (outputFeed.ts; the app's can
+// be transparent), no 联播 (its relay runs on your computer), no phone or network face tracking (desktop tracking), no
+// global hotkeys, the services a browser can't call: models and voices on this computer, any other API (brain.ts
+// PROVIDERS_HERE, voiceApi.ts SPEECH_HERE), and AIRI with a window or a game (brains/select.ts: the web build runs it
+// for 持续聊天 only).
 import { useSyncExternalStore } from 'react'
 import { Download, Minus } from 'lucide-react'
 import { REPO } from './GitHubLink'

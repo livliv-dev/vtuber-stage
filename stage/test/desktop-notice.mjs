@@ -1,8 +1,10 @@
 // livliv.ai/stage's note on the desktop app (DesktopNotice.tsx) and web-only trimming, on the site's build with the
-// site faked: closing the start page or finishing the demo never ambushes visitors with an unsolicited notice; instead
-// it opens contextually from OBS output, Settings → General's compact desktop card / About, or local model hints, and
-// hides desktop-only dead stubs (全局热键 tab, 3 desktop sections). Never with the sign-in prompt, on a phone, in OBS,
-// or in the desktop app.
+// site faked: on a computer's first visit it waits for the start page to close and for the demo to end, then says what
+// the web version can't do and links the project on GitHub, with 下载桌面版 (GitHub's latest release, a new tab) and
+// 继续用网页版; once closed it stays closed in this browser. After that the top bar's 下载桌面版 opens it, and so do OBS
+// output, Settings → General's desktop card / About and the local model hint; desktop-only dead stubs (全局热键 tab,
+// 3 desktop sections) stay hidden. Never with the sign-in prompt, and neither the note nor the top bar's button on a
+// phone, in OBS, or in the desktop app.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { freePort, startVite, testTimeout } from './vite.mjs'
@@ -43,10 +45,10 @@ try {
     return page
   }
   const notice = (page) => page.locator('.desktop-notice')
-  const none = async (page, why) => { await page.waitForTimeout(500); assert.equal(await notice(page).count(), 0, why) }
+  const none = async (page, why) => { await page.waitForTimeout(800); assert.equal(await notice(page).count(), 0, why) }
+  const entry = (page) => page.locator('.topbar .desktop-entry')
 
-  // 1. First visit: closing StartPage or stopping the demo does NOT ambush the user with DesktopNotice.
-  //    OBS output exposes the cover warning & contextual desktop link, which opens DesktopNotice cleanly.
+  // 1. A computer's first visit: not with the start page, nor while the demo plays; then the note, once
   signedIn = true
   let c = await context()
   let page = await visit(c)
@@ -55,10 +57,38 @@ try {
   await page.waitForFunction(() => { const a = [...window.__stage.actors.values()]; return a.length === 3 && a.every((x) => x.status === 'ready') }, null, { timeout: testTimeout(60000) })
   await page.locator('.start-overlay .welcome-demo').click()
   await page.waitForFunction(() => window.__stage.conversation().running)
+  await none(page, 'not while the demo plays')
   await page.evaluate(() => window.__stage.talk.stop())
-  await none(page, 'not unsolicited after the demo ends')
+  await notice(page).waitFor()
+  assert.equal(await notice(page).locator('.big').innerText(), '网页版的限制')
+  assert.deepEqual(await notice(page).locator('li').allInnerTexts(), ['同台角色上限为 15 个角色且数量多更容易卡顿（桌面版为 30 个）', 'OBS 只能用绿幕，输出窗口被完全挡住时画面会停',
+    '没有好友联播', '不能用手机面捕（iFacialMocap）和 VMC/OSC', '没有全局热键，切到游戏里就控制不了角色', '接不了 Ollama、Voicebox 等本机的模型和声音，以及其他接口', 'AI 不能看窗口、玩游戏'],
+  "the browser's limits, each still true of the web version (no Ollama, Kokoro, Voicebox or custom API on the site; AIRI on the web chats, without a window or a game)")
+  const project = notice(page).locator('.hint.after a')
+  assert.deepEqual([await project.innerText(), await project.getAttribute('href'), await project.getAttribute('target')], ['VTuber Stage', 'https://github.com/livliv-dev/vtuber-stage', '_blank'], 'the closing line links the project on GitHub')
+  assert.match(await notice(page).locator('.hint.after').innerText(), /^欢迎使用桌面端，以及关注我们的开源项目 VTuber Stage$/)
+  await notice(page).getByRole('button', { name: '下载桌面版' }).click()
+  assert.deepEqual(await page.evaluate(() => window.opened), [[RELEASES, '_blank']], "GitHub's latest release, in a new tab")
+  await notice(page).waitFor({ state: 'detached' })
+  // the second visit: not again by itself; the top bar's 下载桌面版 opens it, Esc closes it
+  await page.reload({ waitUntil: 'networkidle' })
+  await none(page, 'not on the second visit')
+  assert.equal(await entry(page).innerText(), '下载桌面版')
+  const [bar, mark] = await Promise.all([entry(page).boundingBox(), page.locator('.topbar .github-link').boundingBox()])
+  assert.ok(bar.x + bar.width <= mark.x && mark.x - (bar.x + bar.width) < 12, 'next to the GitHub mark')
+  await entry(page).click()
+  await notice(page).waitFor()
+  await page.keyboard.press('Escape')
+  await notice(page).waitFor({ state: 'detached' })
+  // with a card open, the button closes it and the note comes on the stage
+  await page.locator('.topbar button[title="调音台"]').click()
+  await entry(page).click()
+  await notice(page).waitFor()
+  assert.equal(await page.locator('.popover').count(), 0, 'no card left open over it')
+  await notice(page).getByRole('button', { name: '继续用网页版' }).click()
+  await notice(page).waitFor({ state: 'detached' })
 
-  // OutputPanel: hides transparent background, surfaces cover warning, and links to DesktopNotice
+  // OBS output: no transparent background, the cover warning, and a link to the note
   await page.locator('.topbar .output-button').click()
   const obs = page.locator('.output-settings')
   await obs.waitFor()
@@ -67,15 +97,7 @@ try {
   await obs.locator('.output-desktop-link').click()
   await notice(page).waitFor()
   assert.equal(await obs.count(), 0, 'OBS popover closed under the notice')
-  assert.equal(await notice(page).locator('.big').innerText(), '网页版的限制')
-  assert.deepEqual(await notice(page).locator('li').allInnerTexts(), ['同台角色上限为 15 个角色且数量多更容易卡顿（桌面版为 30 个）', 'OBS 只能用绿幕，输出窗口被完全挡住时画面会停',
-    '没有好友联播', '不能用手机面捕（iFacialMocap）和 VMC/OSC', '没有全局热键，切到游戏里就控制不了角色', '接不了 Ollama、Voicebox 等本机的模型和声音，以及其他接口', 'AI 不能看窗口、玩游戏'],
-  "the browser's limits, each still true of the web version")
-  const project = notice(page).locator('.hint.after a')
-  assert.deepEqual([await project.innerText(), await project.getAttribute('href'), await project.getAttribute('target')], ['VTuber Stage', 'https://github.com/livliv-dev/vtuber-stage', '_blank'], 'the closing line links the project on GitHub')
-  assert.match(await notice(page).locator('.hint.after').innerText(), /^欢迎使用桌面端，以及关注我们的开源项目 VTuber Stage$/)
-  await notice(page).getByRole('button', { name: '下载桌面版' }).click()
-  assert.deepEqual(await page.evaluate(() => window.opened), [[RELEASES, '_blank']], "GitHub's latest release, in a new tab")
+  await notice(page).getByRole('button', { name: '继续用网页版' }).click()
   await notice(page).waitFor({ state: 'detached' })
 
   // Settings on web: no dead 全局热键 tab, no 3 desktop stub sections; compact .desktop-more card & About link open DesktopNotice
@@ -98,11 +120,19 @@ try {
   await notice(page).waitFor({ state: 'detached' })
   await c.close()
 
-  // 2. English locale + closing start page does not auto-open; local model hint opens DesktopNotice
+  // 2. Closing the start page another way, then 继续用网页版, in English; the local model hint opens it again
   c = await context({ locale: 'en' })
   page = await visit(c)
   await page.locator('.start-overlay .start-page .close').click()
-  await none(page, 'closing start page stays clean without an unsolicited wall')
+  await notice(page).waitFor()
+  assert.equal(await notice(page).locator('.big').innerText(), 'Limits of the web version')
+  assert.equal(await notice(page).locator('.hint.after').innerText(), 'Try the desktop app, and follow our open-source project VTuber Stage')
+  await notice(page).getByRole('button', { name: 'Keep using the web version' }).click()
+  await notice(page).waitFor({ state: 'detached' })
+  assert.deepEqual(await page.evaluate(() => window.opened), [])
+  await page.reload({ waitUntil: 'networkidle' })
+  await none(page, 'closed stays closed')
+  assert.equal(await entry(page).innerText(), 'Download the desktop app')
   await page.locator('.topbar button[title="Settings"]').click()
   const enSettings = page.locator('.popover.settings')
   await enSettings.locator('.settings-tabs button', { hasText: 'Connect' }).click()
@@ -110,20 +140,14 @@ try {
   if (await modelFold.count()) await modelFold.click()
   await enSettings.locator('.desktop-hint-link').click()
   await notice(page).waitFor()
-  assert.equal(await notice(page).locator('.big').innerText(), 'Limits of the web version')
-  assert.equal(await notice(page).locator('.hint.after').innerText(), 'Try the desktop app, and follow our open-source project VTuber Stage')
-  await notice(page).getByRole('button', { name: 'Keep using the web version' }).click()
-  await notice(page).waitFor({ state: 'detached' })
-  assert.deepEqual(await page.evaluate(() => window.opened), [])
+  assert.equal(await page.locator('.popover.settings').count(), 0, 'settings closed under it')
   await c.close()
 
-  // 3. Guest: opened DesktopNotice yields to GuestGate (never shown together) and returns once signed in
+  // 3. A guest: the sign-in prompt comes alone, and the note waits behind nothing
   signedIn = false
   c = await context()
   page = await visit(c, { clock: true })
   await page.locator('.start-overlay .start-page .close').click()
-  await page.locator('.topbar button[title="设置"]').click()
-  await page.locator('.desktop-more button', { hasText: '查看网页版与桌面版区别' }).click()
   await notice(page).waitFor()
   await page.clock.fastForward(181_000)
   await page.locator('.guest-gate').waitFor()
@@ -134,17 +158,20 @@ try {
   await notice(page).waitFor()
   await c.close()
 
-  // 4. Phone: its own intro, no notice
+  // 4. A phone: its own intro, neither the note nor the button
   c = await context({ phone: true })
   page = await visit(c)
   await page.locator('.phone-intro').waitFor()
   await none(page, 'not on a phone')
+  assert.equal(await entry(page).count(), 0, 'no 下载桌面版 on a phone')
   await c.close()
 
-  // 5. OBS's own browser: never shows desktop notice links or card
+  // 5. OBS's own browser: neither the note, the button nor the links
   c = await context({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36 OBS/31.0.2' })
   page = await visit(c)
   await page.locator('.start-overlay .start-page .close').click()
+  await none(page, 'not by itself in OBS')
+  assert.equal(await entry(page).count(), 0, 'no 下载桌面版 in OBS')
   await page.locator('.topbar .output-button').click()
   assert.equal(await page.locator('.output-desktop-link').count(), 0, 'never offered in OBS')
   await none(page, 'never in OBS')
@@ -154,6 +181,7 @@ try {
   c = await context()
   page = await visit(c)
   await page.locator('.start-overlay .start-page .close').click()
+  await notice(page).getByRole('button', { name: '继续用网页版' }).click()
   await page.locator('.topbar button[title="调音台"]').click()
   await page.locator('.mixer-settings').click()
   await page.locator('.settings-tabs button', { hasText: '通用' }).click()
@@ -166,11 +194,36 @@ try {
   c = await context({ app: true })
   page = await visit(c)
   await page.locator('.start-overlay .start-page .close').click().catch(() => {})
+  await none(page, 'not by itself in the desktop app')
+  assert.equal(await entry(page).count(), 0, 'no 下载桌面版 in the desktop app')
   await page.locator('.topbar button[title="设置"]').click()
   await page.locator('.popover.settings').waitFor()
   assert.equal(await page.locator('.desktop-more').count(), 0, 'desktop app shows real desktop controls, not web promo')
   assert.equal(await page.locator('.settings-tabs button', { hasText: '全局热键' }).count(), 1, 'desktop app keeps 全局热键 tab')
   await none(page, 'never in the desktop app')
+  await c.close()
+
+  // 8. Opened from OBS output during the first visit's demo and closed there: not again when the demo ends
+  c = await context()
+  page = await visit(c)
+  await page.waitForFunction(() => { const a = [...window.__stage.actors.values()]; return a.length === 3 && a.every((x) => x.status === 'ready') }, null, { timeout: testTimeout(60000) })
+  await page.locator('.start-overlay .welcome-demo').click()
+  await page.waitForFunction(() => window.__stage.conversation().running)
+  await page.locator('.topbar .output-button').click()
+  await page.locator('.output-desktop-link').click()
+  await notice(page).getByRole('button', { name: '继续用网页版' }).click()
+  await notice(page).waitFor({ state: 'detached' })
+  await page.evaluate(() => window.__stage.talk.stop())
+  await none(page, 'closed once: not again when the demo ends')
+  await c.close()
+
+  // 9. A first visit that picks 空白舞台: the empty stage shows the start page, and the note waits behind nothing over it
+  c = await context()
+  page = await visit(c)
+  await page.locator('.start-overlay .start-page .link', { hasText: '空白舞台' }).click()
+  await page.waitForFunction(() => window.__stage.store.get().items.length === 0)
+  await page.locator('.stage-box .empty .start-page').waitFor()
+  await none(page, "not over an empty stage's start page")
   await c.close()
 
   assert.deepEqual(errors, [])

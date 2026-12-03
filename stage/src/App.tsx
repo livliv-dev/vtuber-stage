@@ -23,7 +23,7 @@ import { features } from './core/platform'
 import { linkedAs, linkedId, openLinked } from './entry'
 import { PhoneIntro } from './SiteIntro'
 import { closeGuestGate, GuestGate, useGuestGate } from './GuestGate'
-import { closeDesktopNotice, DesktopNotice, showDesktopNotice, useDesktopNotice } from './DesktopNotice'
+import { closeDesktopNotice, DesktopNotice, showDesktopNotice, unseen, useDesktopNotice } from './DesktopNotice'
 import { beginDemo, ensureTrio } from './shell/demoStart'
 import { StartPage } from './shell/StartPage'
 import { Checklist, type Fix } from './shell/Checklist'
@@ -142,13 +142,24 @@ export default function App() {
   useEffect(() => { if (pop !== 'checklist' && blockedNotice) setBlockedNotice('') }, [pop, blockedNotice])
   // livliv.ai/stage: a visitor not signed in is asked to after three minutes (GuestGate.tsx)
   const gated = useGuestGate()
-  // livliv.ai/stage in a browser on a computer: DesktopNotice opens contextually when the user clicks a desktop-only
-  // upgrade link (OBS, Settings → General, local models) instead of ambushing them right after closing the start page.
+  // livliv.ai/stage in a browser on a computer: what the web version can't do and where the desktop app is
+  // (DesktopNotice.tsx). It opens by itself once, the first time the start page is closed (the first visit's, or an
+  // empty stage's) and nothing plays, never with the sign-in prompt, a card or the age question; after that from the
+  // top bar's 下载桌面版 and the desktop-only links (OBS, Settings → General, local models). Not on a phone, in OBS, or
+  // in the desktop app showing the site (it is the desktop app)
   const notice = useDesktopNotice()
+  const onComputer = features.host === 'site' && !features.shell && !phone && !navigator.userAgent.includes('OBS/')
+  const [noticeDue, setNoticeDue] = useState(() => onComputer && unseen())
+  // a first visit's start page opens after the first render: the notice waits for it to have opened and closed
+  const [startSeen, setStartSeen] = useState(!firstVisit)
+  useEffect(() => { if (pop === 'start') setStartSeen(true) }, [pop])
   const staged = scene.items.length > 0  // an empty stage shows the start page in its place
+  useEffect(() => {
+    if (noticeDue && unseen() && startSeen && staged && !pop && !gated && !ageAsk && !conv.running && mode === 'edit') { setNoticeDue(false); showDesktopNotice() }
+  }, [noticeDue, startSeen, staged, pop, gated, ageAsk, conv.running, mode])
   const noticeShown = notice && staged && !pop && !gated && !ageAsk
-  const openDesktopNotice = features.host === 'site' && !features.shell && !phone && !navigator.userAgent.includes('OBS/')
-    ? () => { ui.set({ forStart: false, settingsTab: 'general', back: null, pop: null }); showDesktopNotice() }
+  const openDesktopNotice = onComputer
+    ? () => { setNoticeDue(false); ui.set({ forStart: false, settingsTab: 'general', back: null, pop: null }); showDesktopNotice() }
     : undefined
   useEffect(() => {
     if (!conv.needModel) return
@@ -261,7 +272,7 @@ export default function App() {
       onPointerDown={() => setMenu(null)} onDragEnter={onDragEnter} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       <Stage insets={insets} onMenu={setMenu} zoom={zoom} setZoom={setZoom} empty={narrow ? null : <StartPage onGoal={(g, p) => void pickGoal(g, p)} onTemplate={template} onAdd={() => ui.setPop('add')} />} />
       {show ? (phone ? <PhoneIntro onDemo={() => beginDemo()} /> : <ShowControls goal={goal} partner={partner} onStart={startNow} />) : <>
-        <TopBar onTemplate={template} />
+        <TopBar onTemplate={template} onDesktop={openDesktopNotice} />
         <CrowdNotice insets={insets} />
         {noticeShown && <DesktopNotice />}
         <Rail folded={leftFolded} onFold={foldLeft} />
