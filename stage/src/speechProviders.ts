@@ -22,6 +22,11 @@ export const SPEECH_PROVIDERS: SpeechProvider[] = [
   { id: 'siliconflow', label: '硅基流动', base: 'https://api.siliconflow.cn/v1', model: 'FunAudioLLM/CosyVoice2-0.5B', asr: 'FunAudioLLM/SenseVoiceSmall',
     voices: COSY, keyUrl: 'https://cloud.siliconflow.cn/account/ak',
     women: ['anna', 'bella', 'claire', 'diana'].map((v) => `FunAudioLLM/CosyVoice2-0.5B:${v}`), men: ['alex', 'benjamin', 'charles', 'david'].map((v) => `FunAudioLLM/CosyVoice2-0.5B:${v}`) },
+  // Aniwaffle: expressive Japanese (and English) voices on its OpenAI-compatible /audio/speech; GET /voices lists the
+  // built-in voices and the ones cloned in the key's workspace. Speaks only, no recognition
+  { id: 'aniwaffle', label: 'Aniwaffle', base: 'https://aniwaffle.com/v1', model: 'waffle:0.1-preview', asr: '', voicesPath: '/voices', keyUrl: 'https://aniwaffle.com/app/keys',
+    women: ['builtin_voice_051', 'builtin_voice_067', 'builtin_voice_048', 'builtin_voice_068', 'builtin_voice_065', 'builtin_voice_066', 'builtin_voice_069', 'builtin_voice_062'],
+    men: ['builtin_voice_040', 'builtin_voice_041', 'builtin_voice_052', 'builtin_voice_059', 'builtin_voice_046', 'builtin_voice_054', 'builtin_voice_058', 'builtin_voice_056', 'builtin_voice_061'] },
   { id: 'kokoro', label: 'Kokoro', base: 'http://localhost:8880/v1', model: 'kokoro', asr: '', voicesPath: '/audio/voices', noKey: true },
   // Voicebox on this computer, through the desktop app (voicebox.ts): its voices are its profiles; recognition by Whisper
   { id: 'voicebox', label: 'Voicebox', base: 'voicebox', model: 'voicebox', asr: 'whisper', noKey: true },

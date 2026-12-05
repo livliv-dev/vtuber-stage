@@ -222,17 +222,25 @@ export async function transcribeApi(s: SpeechApi, wav: Blob, signal?: AbortSigna
   return String((await r.json())?.text ?? '').trim()
 }
 
+/** a voice to pick: its id, and the name shown for it (the id when the API gives none) */
+export type ApiVoice = { id: string; name: string }
+/** voices shown by their names: only when the list has names of its own; ids alone stay a free field */
+export const named = (voices: ApiVoice[]) => voices.some((v) => v.name !== v.id)
 /** the voices to pick from: the preset's, or what the API lists (its /audio/voices: names, or objects with an id) */
-export async function listVoices(s: SpeechApi, signal?: AbortSignal): Promise<string[]> {
-  if (s.provider === 'voicebox') return (await detectVoicebox()).profiles.map((p) => p.id)
+export async function listVoices(s: SpeechApi, signal?: AbortSignal): Promise<ApiVoice[]> {
+  if (s.provider === 'voicebox') return (await detectVoicebox()).profiles.map((p) => ({ id: p.id, name: p.name }))
   const p = speechProviderOf(s)
-  if (p.voices) return p.voices
+  if (p.voices) return p.voices.map((id) => ({ id, name: id }))
   if (!p.voicesPath || !s.base) return []
   try {
     const r = await aiFetch(endpoint(s, p.voicesPath), { headers: auth(s), signal })
     if (!r.ok) return []
     const j = await r.json(), list: unknown[] = Array.isArray(j) ? j : j?.voices ?? j?.data ?? []
-    return list.map((v) => (typeof v === 'string' ? v : (v as { id?: string; name?: string })?.id ?? (v as { name?: string })?.name ?? '')).filter(Boolean)
+    return list.map((v) => {
+      if (typeof v === 'string') return { id: v, name: v }
+      const { id, name } = (v ?? {}) as { id?: string; name?: string }
+      return { id: id ?? name ?? '', name: name || id || '' }
+    }).filter((v) => v.id)
   } catch { return [] }
 }
 

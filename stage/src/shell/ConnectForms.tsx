@@ -11,7 +11,7 @@ import { chooseEngine } from '../brains/select'
 import { features } from '../core/platform'
 import { demoFor } from '../demo'
 import { participants, store, useScene } from '../scene'
-import { activeSpeech, asrReady, clearSpeechKey, listVoices, saveSpeech, SPEECH_HERE, SPEECH_OFF, SPEECH_PROVIDERS, SPEECH_UNSET, speakApi, speechOfModel, speechProviderOf, speechReady, transcribeApi, useSpeech, VOICEBOX_SPEECH, type SpeechApi } from '../voiceApi'
+import { activeSpeech, asrReady, clearSpeechKey, listVoices, named, saveSpeech, SPEECH_HERE, SPEECH_OFF, SPEECH_PROVIDERS, SPEECH_UNSET, speakApi, speechOfModel, speechProviderOf, speechReady, transcribeApi, useSpeech, VOICEBOX_SPEECH, type ApiVoice, type SpeechApi } from '../voiceApi'
 import { detectVoicebox, OPEN_ENGINES, useVoicebox, VOICEBOX_SITE, voiceboxError, voiceboxHere, voiceboxReady } from '../voicebox'
 import { wav16k } from '../audio'
 import { lostKey } from '../core/secrets'
@@ -165,7 +165,7 @@ export function SpeechForm({ forCharacter, onDone }: { forCharacter?: string; on
     } else if (mode === 'follow' && !ofModel) setMode('off')
   }, [cur.provider, ofModel?.provider, ofModel?.base, ofModel?.key, mode, voiceboxInUse])
   const off = mode !== 'own'
-  const [voices, setVoices] = useState<string[]>([])
+  const [voices, setVoices] = useState<ApiVoice[]>([])
   const [st, setSt] = useState<{ busy?: boolean; ok?: string; err?: string }>({})
   const p = speechProviderOf(d)
   // the voices it offers, once the address and key have stopped changing
@@ -240,9 +240,15 @@ export function SpeechForm({ forCharacter, onDone }: { forCharacter?: string; on
       {!d.key && lostKey('livliv-stage:speech') && <p className="hint error">{tr('这台电脑上保存的密钥读不出来了，请重新填写')}</p>}
       <div className="row two">
         <label className="field"><span>{tr("语音模型")}</span><input value={d.model} onChange={(e) => setD({ ...d, model: e.target.value })} /></label>
-        <label className="field"><span>{tr("默认音色")}</span><input list="speech-voices" value={d.voice} placeholder={tr('按角色自动分配')} onChange={(e) => setD({ ...d, voice: e.target.value })} /></label>
+        <label className="field"><span>{tr("默认音色")}</span>{named(voices)
+          ? <select value={d.voice} onChange={(e) => setD({ ...d, voice: e.target.value })}>
+            <option value="">{tr('按角色自动分配')}</option>
+            {d.voice && !voices.some((v) => v.id === d.voice) && <option value={d.voice}>{d.voice}</option>}
+            {voices.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          </select>
+          : <input list="speech-voices" value={d.voice} placeholder={tr('按角色自动分配')} onChange={(e) => setD({ ...d, voice: e.target.value })} />}</label>
       </div>
-      <datalist id="speech-voices">{voices.map((v) => <option key={v} value={v} />)}</datalist>
+      <datalist id="speech-voices">{voices.map((v) => <option key={v.id} value={v.id} />)}</datalist>
       <label className="field"><span>{tr("识别模型")}</span><input value={d.asr} placeholder={tr("按住说话用")} onChange={(e) => setD({ ...d, asr: e.target.value })} /></label>
       {st.err && <p className="hint error">{st.err}</p>}
     </>}

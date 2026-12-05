@@ -8,7 +8,7 @@ import { freePort, startVite, testTimeout } from './vite.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url)), artifacts = await mkdtemp(join(tmpdir(), 'stage-voice-setup-'))
 let server, browser
-const errors = [], speechCalls = []
+const errors = [], speechCalls = [], waffleCalls = []
 try {
   const port = await freePort(); server = await startVite({ port })
   browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
@@ -17,8 +17,11 @@ try {
   await context.route('**/*', async route => {
     const url = new URL(route.request().url())
     if (url.pathname === '/fixture-speech/audio/voices') { await route.fulfill({ json: { voices: ['fixture-voice'] } }); return }
-    if (url.pathname === '/fixture-speech/audio/speech') {
-      speechCalls.push(route.request().postDataJSON())
+    if (url.hostname === 'aniwaffle.com' && url.pathname === '/v1/voices') {
+      await route.fulfill({ json: { voices: [{ id: 'builtin_voice_051', name: 'Maki' }, { id: 'builtin_voice_065', name: 'Yukino' }] } }); return
+    }
+    if (url.pathname === '/fixture-speech/audio/speech' || (url.hostname === 'aniwaffle.com' && url.pathname === '/v1/audio/speech')) {
+      ;(url.hostname === 'aniwaffle.com' ? waffleCalls : speechCalls).push(route.request().postDataJSON())
       const wav = Buffer.alloc(44 + 4800)
       wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16)
       wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(24000, 24); wav.writeUInt32LE(48000, 28)
@@ -89,8 +92,20 @@ try {
   await api.click()
   assert.equal(await page.locator('.settings').count(), 0, 'A configured API switches immediately without reopening setup')
   assert.equal(await api.getAttribute('class'), 'on')
+  // Aniwaffle: its voices are listed by name, and the one picked by name is sent by its id
+  await page.evaluate(async () => (await import('/src/voiceApi.ts')).saveSpeech({ provider: 'aniwaffle', base: 'https://aniwaffle.com/v1', key: 'fixture-only', model: 'waffle:0.1-preview', voice: '', asr: '' }))
+  const voicePick = page.locator('.panel label.field', { has: page.getByText('音色', { exact: true }) }).locator('select')
+  await voicePick.locator('option', { hasText: 'Yukino' }).waitFor({ state: 'attached' })
+  assert.deepEqual(await voicePick.locator('option').allInnerTexts(), ['默认（Maki）', 'Maki', 'Yukino'])
+  await voicePick.selectOption({ label: 'Yukino' })
+  await page.waitForFunction(() => [...window.__stage.actors.values()].every(a => a.status === 'ready'))
+  await page.locator('.panel').getByRole('button', { name: '试听', exact: true }).click()
+  await page.waitForFunction(() => [...window.__stage.actors.values()].every(a => !a.speaking))
+  assert.equal(waffleCalls.length, 1)
+  assert.equal(waffleCalls[0].model, 'waffle:0.1-preview')
+  assert.equal(waffleCalls[0].voice, 'builtin_voice_065')
   assert.deepEqual(errors, [])
-  console.log('PASS: LivLiv character -> voice API setup; four locales and mobile; cancel keeps settings; save applies to selected character; preview uses custom API; configured switch stays direct')
+  console.log('PASS: LivLiv character -> voice API setup; four locales and mobile; cancel keeps settings; save applies to selected character; preview uses custom API; configured switch stays direct; Aniwaffle voices picked by name')
 } finally {
   await browser?.close()
   server?.kill()
