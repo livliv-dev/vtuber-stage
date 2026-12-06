@@ -17,7 +17,7 @@ import { modelId, systemVoiceOf, useAccount, voiceLine, voicesOf, type Voices } 
 import { VoicePicker } from './VoicePicker'
 import { demoVoice } from './demo'
 import { useBrainConfig, useLivLiv } from './brain'
-import { apiVoice, listVoices, speechProviderOf, speechReady, useActiveSpeech, voiceRoute } from './voiceApi'
+import { apiVoice, listVoices, named, speechProviderOf, speechReady, useActiveSpeech, voiceRoute, type ApiVoice } from './voiceApi'
 import { detectVoicebox, OPEN_ENGINES, profileName, useVoicebox, voiceboxError, voiceboxHere } from './voicebox'
 import { DevicePanel } from './DevicePanel'
 import { TrackingPanel } from './TrackingPanel'
@@ -116,7 +116,7 @@ function VoiceSection({ c, patch, onVoice }: { c: CharacterItem; patch: (p: Part
   // a character that isn't on the site: the system voice it gets when none is picked (by its gender and id)
   const fallback = mid ? '' : systemVoiceOf({ ...c, voice: { ...v, livliv: '' } }, participants(store.get()), list?.voices)
   const catalog = list && !mid ? { ...list, voice: fallback } : list
-  const [apiVoices, setApiVoices] = useState<string[]>([])
+  const [apiVoices, setApiVoices] = useState<ApiVoice[]>([])
   useEffect(() => { if (route === 'api') void listVoices(speech).then(setApiVoices) }, [route, speech])
   // Voicebox's voices are its profiles: looked for again as the page opens
   const voicebox = useVoicebox(), onVoicebox = speech.provider === 'voicebox'
@@ -158,8 +158,13 @@ function VoiceSection({ c, patch, onVoice }: { c: CharacterItem; patch: (p: Part
         <p className="hint">{voicebox.error ? voiceboxError(voicebox.error, voicebox.detail) : tr('在 Voicebox 里添加声音')}</p>
       </> : route === 'api' ? <>
         <label className="field spaced"><span>{tr("音色")}</span>
-          <input list={`api-voices-${c.id}`} value={v.api} placeholder={tr("默认（{0}）", apiVoice(c, speech, participants(store.get())).split(':').at(-1) || tr("接口的"))} onChange={(e) => patch({ voice: { ...v, api: e.target.value } })} />
-          <datalist id={`api-voices-${c.id}`}>{apiVoices.map((x) => <option key={x} value={x} />)}</datalist>
+          {named(apiVoices) ? <select value={v.api} onChange={(e) => patch({ voice: { ...v, api: e.target.value } })}>
+            <option value="">{tr("默认（{0}）", apiVoices.find((x) => x.id === apiVoice({ ...c, voice: { ...v, api: '' } }, speech, participants(store.get())))?.name || tr("接口的"))}</option>
+            {v.api && !apiVoices.some((x) => x.id === v.api) && <option value={v.api}>{v.api}</option>}
+            {apiVoices.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+          : <input list={`api-voices-${c.id}`} value={v.api} placeholder={tr("默认（{0}）", apiVoice(c, speech, participants(store.get())).split(':').at(-1) || tr("接口的"))} onChange={(e) => patch({ voice: { ...v, api: e.target.value } })} />}
+          <datalist id={`api-voices-${c.id}`}>{apiVoices.map((x) => <option key={x.id} value={x.id} />)}</datalist>
         </label>
         <Slider label={tr("语速")} value={v.rate} min={0.6} max={1.6} step={0.05} show={v.rate.toFixed(2)} set={(rate) => patch({ voice: { ...v, rate } })} />
       </> : route === 'system' ? <>
